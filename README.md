@@ -19,6 +19,7 @@ Franck Book photographie les pages affichées par le lecteur Scribd, puis les as
 - [Comment ça marche](#comment-ça-marche)
 - [Démarrage rapide (Windows)](#démarrage-rapide-windows)
 - [Configuration](#configuration)
+- [Déploiement web (Render / Docker)](#déploiement-web-render--docker)
 - [API HTTP locale](#api-http-locale)
 - [Application Android](#application-android)
 - [Limites et fonctionnement honnête](#limites-et-fonctionnement-honnête)
@@ -35,7 +36,7 @@ Franck Book photographie les pages affichées par le lecteur Scribd, puis les as
 - **PDF fidèle** : une image pleine page par page, au format d'origine du document (par exemple 432 × 648 pt pour un 6 × 9 pouces), avec titre et auteur dans les métadonnées.
 - **Honnête en cas de blocage** : si Scribd remplace une page par une demande de déverrouillage, la capture s'arrête et propose un **PDF partiel** clairement identifié (par exemple « PDF partiel : pages 1 à 7 sur 77 »).
 - **Historique local** : les captures récentes restent disponibles 2 heures, avec aperçu et téléchargement.
-- **Application Android** : le téléphone sert d'écran et de télécommande ; le moteur de capture tourne sur le PC (USB via `adb reverse` ou Wi-Fi).
+- **Application Android** : le téléphone sert d'écran et de télécommande ; le moteur de capture tourne sur le serveur hébergé (Render, Docker, VPS…) ou sur le PC (Wi-Fi avec détection automatique, ou USB via `adb reverse`).
 - **Sans installation lourde** : le serveur utilise Node.js et le Chrome ou Edge déjà installé sur la machine.
 
 ## Comment ça marche
@@ -60,6 +61,8 @@ Les captures sont stockées localement dans `data/jobs/` et purgées automatique
 
 Double-cliquez sur **`demarrer.cmd`** à la racine du projet. Le script installe les dépendances au premier lancement, démarre le serveur et ouvre l'application dans votre navigateur (`http://localhost:3000`). Laissez la fenêtre noire ouverte pendant la capture ; `Ctrl+C` arrête le serveur.
 
+Le serveur écoute par défaut sur le réseau local (`0.0.0.0`) : la console affiche l'adresse Wi-Fi à ouvrir depuis un téléphone (`http://192.168.x.x:3000`) ainsi que le lien de l'APK Android (`/app/franck-book.apk`). Pour limiter le serveur à cet ordinateur, définissez `HOST=127.0.0.1`.
+
 **En ligne de commande**
 
 ```powershell
@@ -82,12 +85,43 @@ Toutes les options sont des variables d'environnement, à définir avant `npm st
 | Variable | Défaut | Rôle |
 | --- | --- | --- |
 | `PORT` | `3000` | Port d'écoute. Si le port est occupé, les ports suivants (jusqu'à +9) sont essayés automatiquement. |
-| `HOST` | `127.0.0.1` | Interface d'écoute. Passez à `0.0.0.0` pour autoriser un téléphone en Wi-Fi. |
+| `HOST` | `0.0.0.0` | Interface d'écoute. `0.0.0.0` autorise le téléphone sur le même Wi-Fi ; `127.0.0.1` limite l'accès à cet ordinateur. |
+| `SCRIBCAPTURE_DISCOVERY` | activé | Mettez `0` pour désactiver la réponse UDP (port 41234) qui permet à l'application Android de trouver le serveur sur le Wi-Fi. |
 | `SCRIBCAPTURE_MAX_PAGES` | `500` | Nombre maximal de pages capturées par document. |
 | `SCRIBCAPTURE_DATA_DIR` | `data/jobs` | Dossier de travail des captures et des PDF. |
-| `SCRIBCAPTURE_BROWSER_PATH` | détection automatique | Chemin explicite vers `chrome.exe` ou `msedge.exe`. |
+| `SCRIBCAPTURE_BROWSER_PATH` | détection automatique | Chemin explicite vers Chrome, Edge ou Chromium (utile en Docker/Linux). |
 | `SCRIBCAPTURE_NO_OPEN` | non défini | Mettez `1` pour ne pas ouvrir le navigateur au démarrage. |
 | `SCRIBCAPTURE_DEBUG` | non défini | Mettez `1` pour journaliser les requêtes et les étapes de capture (diagnostic). |
+
+## Déploiement web (Render / Docker)
+
+GitHub héberge le **code** du projet, pas un serveur Node.js en fonctionnement : pour que l'application Android se connecte à un serveur web public sans passer par le PC, il faut déployer le serveur chez un hébergeur. Le dépôt est prêt pour **Render** (offre gratuite, connexion avec GitHub) grâce au fichier [`render.yaml`](render.yaml) et au [`Dockerfile`](Dockerfile) (Chromium et ses dépendances inclus).
+
+**Déployer sur Render**
+
+1. Ouvrez <https://render.com/deploy?repo=https://github.com/Sauidoued/franck-book> et connectez-vous avec GitHub.
+2. Autorisez Render à lire le dépôt `Sauidoued/franck-book`, puis cliquez sur **Apply** : Render construit l'image Docker et démarre le service `franck-book`.
+3. Une fois le déploiement vert, l'application est disponible en HTTPS à l'adresse indiquée par Render (par exemple `https://franck-book.onrender.com`). Vérifiez avec `https://franck-book.onrender.com/api/info`.
+
+> L'offre gratuite de Render met le service en veille après 15 minutes sans requête : la première ouverture (ou la première capture) prend alors environ une minute. La mémoire est limitée à 512 Mo ; pour un usage intensif, passez sur une offre supérieure.
+
+**Avec Docker (VPS, NAS, Cloud Run…)**
+
+```powershell
+docker build -t franck-book .
+docker run -d --name franck-book -p 3000:3000 --memory 1g franck-book
+```
+
+Le conteneur écoute sur `0.0.0.0` et lit la variable `PORT` fournie par l'hébergeur. Pour Google Cloud Run :
+
+```bash
+gcloud builds submit --tag gcr.io/MON_PROJET/franck-book
+gcloud run deploy franck-book --image gcr.io/MON_PROJET/franck-book --memory 1Gi --timeout 3600 --port 3000 --allow-unauthenticated
+```
+
+**Sécurité** : une instance publique est accessible à toute personne qui possède l'adresse (captures, historique et PDF compris). Réservez-la à votre usage personnel ou ajoutez un mot de passe devant le service (Cloud Run IAM, proxy, etc.). Les captures restent sur le disque éphémère du conteneur et sont supprimées au bout de 2 heures. Scribd peut aussi réserver un accueil différent (captcha, page de déverrouillage) aux adresses d'hébergeurs.
+
+**Application Android** : par défaut, l'application se connecte au serveur web hébergé. Si celui-ci est injoignable, elle cherche automatiquement un serveur Franck Book sur le Wi-Fi local avant d'afficher l'écran d'erreur, où l'adresse du serveur reste modifiable.
 
 ## API HTTP locale
 
@@ -95,7 +129,8 @@ Le serveur expose une petite API JSON utilisée par l'interface web et l'applica
 
 | Méthode | Route | Description |
 | --- | --- | --- |
-| `GET` | `/api/info` | Nom, version, navigateur détecté et limite de pages. |
+| `GET` | `/api/info` | Nom, version, navigateur détecté, limite de pages et adresses réseau locales (`lan`). |
+| `GET` | `/app/franck-book.apk` | Télécharge l'APK Android 1.1 (si l'APK release a été compilé dans `android/app/build/outputs/apk/release/`), pratique pour installer l'app depuis le navigateur du téléphone. |
 | `GET` | `/api/jobs` | Liste des captures (plus récentes en premier). |
 | `POST` | `/api/jobs` | Crée une capture. Corps : `{ "url": "https://fr.scribd.com/document/…" }`. Réponse `201`. |
 | `GET` | `/api/jobs/:id` | État détaillé d'une capture (progression, page en cours, résultat, erreur). |
@@ -111,7 +146,7 @@ L'interface est servie avec une politique de sécurité stricte (CSP `default-sr
 
 ## Application Android
 
-Le dossier `android/` contient une application native (Java + AppCompat) qui affiche l'interface servie par le PC dans une WebView. Le téléphone n'effectue aucune capture lui-même : il pilote le serveur Franck Book lancé sur l'ordinateur.
+Le dossier `android/` contient une application native (Java + AppCompat) qui affiche l'interface servie par le serveur dans une WebView. Le téléphone n'effectue aucune capture lui-même : il pilote un serveur Franck Book (hébergé sur Render/Docker, ou lancé sur le PC en Wi-Fi/USB).
 
 **Prérequis de compilation**
 
@@ -137,24 +172,34 @@ keyPassword=votre_mot_de_passe
 
 Sans ce fichier, l'APK release est produite non signée. Le keystore et ses mots de passe ne doivent jamais être commités.
 
-**Installer et connecter**
+**Installer**
+
+Sans câble USB : ouvrez `http://<IP-du-PC>:3000/app/franck-book.apk` dans le navigateur du téléphone (l'adresse est affichée dans la console du serveur), puis confirmez l'installation. Sur certains constructeurs (Xiaomi/HyperOS, par exemple), une autorisation d'installer des applications inconnues peut être demandée.
+
+Avec un câble USB :
 
 ```powershell
 adb install -r -g android\app\build\outputs\apk\release\app-release.apk
-adb reverse tcp:3000 tcp:3000
+adb reverse tcp:3000 tcp:3000   # facultatif : utile seulement pour joindre le PC en USB
 ```
 
-1. Sur le téléphone, ouvrez **Franck Book**. Sur certains constructeurs (Xiaomi/HyperOS, par exemple), une confirmation d'installation peut être demandée sur le téléphone.
-2. En USB, la commande `adb reverse` ci-dessus relie le port 3000 du téléphone à celui du PC : l'application utilise par défaut `http://127.0.0.1:3000`.
-3. En Wi-Fi, démarrez le serveur avec `HOST=0.0.0.0`, puis saisissez dans l'écran « Serveur local introuvable » l'adresse locale du PC, par exemple `http://192.168.1.20:3000` (autorisez Node.js dans le pare-feu Windows si nécessaire).
+**Connexion au serveur (sans câble, ni `adb reverse`)**
+
+1. **Serveur hébergé** : l'application se connecte par défaut au serveur web déployé (Render/Docker). Si l'adresse du service change, saisissez-la dans l'écran d'erreur, champ « Adresse du serveur » (par exemple `https://franck-book.onrender.com`).
+2. **Serveur local en Wi-Fi** : lancez Franck Book sur le PC (le serveur écoute déjà sur `0.0.0.0`), connectez le téléphone au même Wi-Fi, puis ouvrez l'application. Si le serveur par défaut est injoignable, l'application diffuse une recherche UDP (`FRANCKBOOK_DISCOVER`, port 41234) sur le réseau ; le serveur répond avec son port réel et l'application s'y connecte automatiquement. Le bouton **Rechercher sur le Wi-Fi** relance la recherche, et le champ « Adresse du serveur » permet de saisir `http://192.168.1.20:3000`. Autorisez Node.js dans le pare-feu Windows si nécessaire.
+3. **PC en USB** : après `adb reverse tcp:3000 tcp:3000`, saisissez `http://127.0.0.1:3000` comme adresse du serveur.
 
 **Comportement de l'application**
 
 - Écran de chargement à l'effigie de Franck Book, puis interface web plein écran.
 - Bouton **Coller** : le presse-papiers est lu côté Android puis transmis à l'interface (pont `ScribCaptureNative`).
 - Téléchargement des PDF via `DownloadManager` vers `Téléchargements/Franck Book/<titre>-<id>.pdf`, avec notification et proposition d'ouverture dans la visionneuse PDF.
-- Écran d'erreur natif si le serveur est injoignable, avec détail de l'erreur, champ « Adresse du serveur » et bouton **Réessayer**.
+- Écran d'erreur natif si le serveur est injoignable, avec détail de l'erreur, champ « Adresse du serveur », bouton **Réessayer** et bouton **Rechercher sur le Wi-Fi**.
 - La rotation de l'écran ne recharge pas la page ; le bouton Retour navigue dans l'historique de la WebView.
+
+**Fonctionnement de la détection Wi-Fi**
+
+Le serveur écoute les diffusions UDP sur le port 41234 (`server.js`) et l'application Android les émet (`ServerDiscovery.java`). À réception du paquet `FRANCKBOOK_DISCOVER`, il répond en unicast avec `{ "app": "franck-book", "port": <port réel> }`. La découverte est activée par défaut (`SCRIBCAPTURE_DISCOVERY=0` pour la couper).
 
 ## Limites et fonctionnement honnête
 
@@ -171,7 +216,9 @@ adb reverse tcp:3000 tcp:3000
 ```text
 .
 ├── demarrer.cmd              Lanceur Windows (vérifie Node, installe si besoin, démarre)
-├── server.js                 Serveur Express : API, fichiers statiques, CSP, démarrage
+├── server.js                 Serveur Express : API, fichiers statiques, CSP, découverte Wi-Fi, APK
+├── Dockerfile                Image de déploiement (Chromium inclus, prête pour Render/Cloud Run)
+├── render.yaml               Blueprint Render (offre gratuite, HTTPS, health check /api/info)
 ├── package.json              Dépendances : express, playwright-core, pdf-lib
 ├── logo.png                  Logo source (1024 × 1024)
 ├── src/
@@ -187,6 +234,7 @@ adb reverse tcp:3000 tcp:3000
 ├── docs/                     Captures d'écran pour la documentation
 ├── android/                  Application Android (Gradle, Java, ressources)
 │   ├── app/src/main/java/com/scribcapture/app/MainActivity.java
+│   ├── app/src/main/java/com/scribcapture/app/ServerDiscovery.java
 │   ├── app/src/main/res/     Icônes, layout, textes, thème
 │   └── app/build.gradle      Configuration Android (minSdk 29, targetSdk 36)
 └── data/                     Captures et PDF temporaires (ignoré par Git)
@@ -199,6 +247,12 @@ npm test
 ```
 
 Les tests de fumée vérifient sans réseau ni navigateur : la validation des liens Scribd (cas valides, texte collé, domaines et chemins refusés), les noms de fichiers et l'en-tête `Content-Disposition`, le calcul des dimensions de page, l'assemblage d'un PDF à partir de plusieurs JPEG, puis l'API HTTP (information, page d'accueil et CSP, liste vide, requêtes invalides, captures inconnues).
+
+La découverte Wi-Fi se teste à la main, serveur lancé :
+
+```powershell
+node -e "const s=require('dgram').createSocket('udp4');s.bind(0,()=>{s.setBroadcast(true);s.send(Buffer.from('FRANCKBOOK_DISCOVER'),41234,'255.255.255.255')});s.on('message',(m,r)=>{console.log(r.address,m.toString());s.close()})"
+```
 
 ## Identifiants techniques
 

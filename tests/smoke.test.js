@@ -187,7 +187,7 @@ test('buildPdfFromImages assemble les captures JPEG en PDF paginé', async (t) =
 
 test('API HTTP : information, page d’accueil, CSP et erreurs', async (t) => {
   const dataDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'franck-book-api-'));
-  const instance = await startServer({ port: 0, open: false, dataDir, maxPages: 77 });
+  const instance = await startServer({ port: 0, open: false, dataDir, maxPages: 77, discovery: false, host: '127.0.0.1' });
   t.after(async () => {
     await instance.close();
     await fsp.rm(dataDir, { recursive: true, force: true }).catch(() => {});
@@ -205,9 +205,10 @@ test('API HTTP : information, page d’accueil, CSP et erreurs', async (t) => {
     assert.equal(res.status, 200);
     const info = await res.json();
     assert.equal(info.name, 'Franck Book');
-    assert.equal(info.version, '1.0.0');
+    assert.equal(info.version, '1.1.0');
     assert.equal(info.maxPages, 77);
     assert.ok('browser' in info);
+    assert.ok(Array.isArray(info.lan));
   });
 
   await t.test("GET / sert l'interface avec une CSP stricte", async () => {

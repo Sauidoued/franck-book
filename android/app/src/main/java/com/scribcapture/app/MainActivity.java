@@ -88,6 +88,11 @@ public class MainActivity extends AppCompatActivity {
     private String activeDownloadName = "";
     private boolean askedNotifications = false;
 
+    // Recherche automatique du serveur sur le Wi-Fi (sans câble USB).
+    private boolean discoveryAttempted = false;
+    private boolean discovering = false;
+    private int loadGeneration = 0;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -104,11 +109,13 @@ public class MainActivity extends AppCompatActivity {
         serverInput = findViewById(R.id.server_input);
         webView = findViewById(R.id.webview);
         Button retryButton = findViewById(R.id.retry_button);
+        Button discoverButton = findViewById(R.id.discover_button);
 
         setupEdgeToEdge(root);
         setupWebView();
 
         retryButton.setOnClickListener(v -> attemptRetry());
+        discoverButton.setOnClickListener(v -> startDiscovery());
         serverInput.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
                 attemptRetry();
@@ -129,7 +136,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        loadServer(currentServer, true);
+        loadServer(currentServer, true, true);
     }
 
     // ------------------------------------------------------------------------
@@ -220,6 +227,12 @@ public class MainActivity extends AppCompatActivity {
                 String.valueOf(error.getDescription()),
                 error.getErrorCode()
             );
+            // Serveur injoignable : avant d'afficher l'erreur, on cherche
+            // automatiquement un serveur Franck Book sur le Wi-Fi.
+            if (!discoveryAttempted) {
+                startDiscovery();
+                return;
+            }
             showErrorOverlay(detail);
         }
 
@@ -310,10 +323,13 @@ public class MainActivity extends AppCompatActivity {
     // Adresse du serveur
     // ------------------------------------------------------------------------
 
-    private void loadServer(String rawUrl, boolean save) {
+    private void loadServer(String rawUrl, boolean save, boolean allowDiscovery) {
         String normalized = normalizeServerUrl(rawUrl);
         if (normalized == null) normalized = DEFAULT_SERVER;
         currentServer = normalized;
+        loadGeneration += 1;
+        discoveryAttempted = !allowDiscovery;
+        discovering = false;
         if (save) prefs.edit().putString(PREF_SERVER, currentServer).apply();
 
         mainFrameError = false;
@@ -333,7 +349,41 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         hideKeyboard();
-        loadServer(normalized, true);
+        // L'adresse saisie est essayée d'abord ; si elle échoue, la recherche
+        // automatique sur le Wi-Fi prend le relais.
+        loadServer(normalized, true, true);
+    }
+
+    /** Cherche le serveur Franck Book sur le Wi-Fi local, sans bloquer l'interface. */
+    private void startDiscovery() {
+        if (discovering) return;
+        discovering = true;
+        discoveryAttempted = true;
+        mainFrameError = true;
+        loadGeneration += 1;
+        final int generation = loadGeneration;
+        hideKeyboard();
+
+        errorOverlay.setVisibility(View.GONE);
+        errorDetail.setVisibility(View.GONE);
+        loadingServer.setText(R.string.searching_server);
+        loadingOverlay.setVisibility(View.VISIBLE);
+
+        final Context appContext = getApplicationContext();
+        new Thread(() -> {
+            final String found = ServerDiscovery.discover(appContext);
+            runOnUiThread(() -> {
+                discovering = false;
+                if (isFinishing() || isDestroyed() || generation != loadGeneration) return;
+                if (found != null) {
+                    // Serveur trouvé : on l'enregistre pour les prochains lancements.
+                    loadServer(found, true, false);
+                } else {
+                    mainFrameError = true;
+                    showErrorOverlay(getString(R.string.error_discovery));
+                }
+            });
+        }, "franck-book-discovery").start();
     }
 
     private void showErrorOverlay(String detail) {

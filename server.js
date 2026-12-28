@@ -2,6 +2,8 @@
 
 const path = require('path');
 const fsp = require('fs/promises');
+const os = require('os');
+const dgram = require('dgram');
 const { spawn } = require('child_process');
 const express = require('express');
 
@@ -12,8 +14,90 @@ const { detectBrowser } = require('./src/browser');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DEFAULT_DATA_DIR = path.join(__dirname, 'data', 'jobs');
+const APK_PATH = path.join(
+  __dirname,
+  'android',
+  'app',
+  'build',
+  'outputs',
+  'apk',
+  'release',
+  'app-release.apk'
+);
 const DEFAULT_PORT = 3000;
 const PORT_ATTEMPTS = 10;
+// Par défaut le serveur écoute sur toutes les interfaces : le téléphone sur le
+// même Wi-Fi peut ainsi le joindre sans câble USB ni « adb reverse ».
+const DEFAULT_HOST = '0.0.0.0';
+const DISCOVERY_PORT = 41234;
+const DISCOVERY_PACKET = 'FRANCKBOOK_DISCOVER';
+
+/** Adresses IPv4 locales utilisables par un téléphone sur le même réseau Wi-Fi. */
+function lanIps() {
+  const ips = [];
+  const interfaces = os.networkInterfaces();
+  for (const entries of Object.values(interfaces)) {
+    for (const entry of entries || []) {
+      if (entry.family === 'IPv4' && !entry.internal && !entry.address.startsWith('169.254.')) {
+        ips.push(entry.address);
+      }
+    }
+  }
+  return ips;
+}
+
+/**
+ * Répond aux annonces UDP des applications Android : le téléphone diffuse
+ * « FRANCKBOOK_DISCOVER » sur le port 41234, le serveur répond en unicast avec
+ * son port réel (3000, 3001… si le port préféré était occupé).
+ */
+function startDiscoveryResponder(getPort) {
+  return new Promise((resolve) => {
+    const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+
+    socket.on('error', (err) => {
+      console.error('[ScribCapture] Découverte Wi-Fi indisponible :', err.message);
+      try {
+        socket.close();
+      } catch {
+        // socket déjà fermé
+      }
+      finish(null);
+    });
+
+    socket.on('message', (msg, rinfo) => {
+      try {
+        if (msg.toString('utf8').trim() !== DISCOVERY_PACKET) return;
+        const reply = Buffer.from(
+          JSON.stringify({
+            app: 'franck-book',
+            name: 'Franck Book',
+            version: pkg.version,
+            port: getPort(),
+          })
+        );
+        socket.send(reply, rinfo.port, rinfo.address, () => {});
+      } catch {
+        // Requête malformée : ignorée.
+      }
+    });
+
+    socket.bind(DISCOVERY_PORT, '0.0.0.0', () => {
+      try {
+        socket.setBroadcast(true);
+      } catch {
+        // Sans broadcast, les réponses unicast fonctionnent toujours.
+      }
+      finish(socket);
+    });
+  });
+}
 
 function contentDisposition(filename) {
   const fallback =
@@ -61,6 +145,29 @@ function createApp(manager) {
       version: pkg.version,
       browser: detectBrowser(),
       maxPages: manager.maxPages,
+      lan: lanIps(),
+    });
+  });
+
+  // APK Android de Franck Book, pratique pour installer l'application sur le
+  // téléphone depuis son navigateur, sans câble USB.
+  app.get('/app/franck-book.apk', async (req, res, next) => {
+    try {
+      await fsp.access(APK_PATH);
+    } catch {
+      return next(
+        new AppError(
+          'APK_NOT_AVAILABLE',
+          "L'APK Android n'est pas disponible sur cet ordinateur. Compilez-le avec gradlew assembleRelease.",
+          404
+        )
+      );
+    }
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', 'attachment; filename="franck-book.apk"');
+    res.setHeader('Cache-Control', 'no-store');
+    res.sendFile(APK_PATH, (err) => {
+      if (err && !res.headersSent) next(err);
     });
   });
 
@@ -255,11 +362,12 @@ function openInBrowser(url) {
  * @param {boolean} [options.open] Ouvre le navigateur sur l'application.
  * @param {string} [options.dataDir] Dossier de travail des captures.
  * @param {number} [options.maxPages] Limite de pages par document.
- * @param {string} [options.host] Interface d'écoute.
+ * @param {string} [options.host] Interface d'écoute (0.0.0.0 par défaut, pour le Wi-Fi).
+ * @param {boolean} [options.discovery] Répondre aux recherches automatiques Android.
  */
 async function startServer(options = {}) {
   const port = options.port !== undefined ? options.port : Number(process.env.PORT) || DEFAULT_PORT;
-  const host = options.host || process.env.HOST || '127.0.0.1';
+  const host = options.host || process.env.HOST || DEFAULT_HOST;
   const dataDir = options.dataDir || process.env.SCRIBCAPTURE_DATA_DIR || DEFAULT_DATA_DIR;
   const maxPages =
     options.maxPages !== undefined
@@ -267,6 +375,8 @@ async function startServer(options = {}) {
       : Number(process.env.SCRIBCAPTURE_MAX_PAGES) > 0
         ? Number(process.env.SCRIBCAPTURE_MAX_PAGES)
         : 500;
+  const discoveryEnabled =
+    options.discovery !== undefined ? options.discovery : process.env.SCRIBCAPTURE_DISCOVERY !== '0';
 
   await fsp.rm(dataDir, { recursive: true, force: true }).catch(() => {});
   await fsp.mkdir(dataDir, { recursive: true });
@@ -281,27 +391,78 @@ async function startServer(options = {}) {
   const url = `http://localhost:${actualPort}`;
   const shouldOpen = options.open !== undefined ? options.open : !process.env.SCRIBCAPTURE_NO_OPEN;
 
+  // Adresses à communiquer au téléphone : seulement si le serveur écoute
+  // réellement sur le réseau local (pas limité à 127.0.0.1).
+  let lanHosts = [];
+  if (host === '0.0.0.0' || host === '::') {
+    lanHosts = lanIps();
+  } else if (host !== '127.0.0.1' && host !== 'localhost' && host !== '::1') {
+    lanHosts = [host];
+  }
+  const exposedToLan = lanHosts.length > 0;
+  const lanUrls = lanHosts.map((ip) => `http://${ip}:${actualPort}`);
+
+  const discoverySocket = discoveryEnabled
+    ? await startDiscoveryResponder(() => actualPort)
+    : null;
+
   let closed = false;
   const close = async () => {
     if (closed) return;
     closed = true;
+    if (discoverySocket) {
+      await new Promise((resolve) => {
+        try {
+          discoverySocket.close(() => resolve());
+        } catch {
+          resolve();
+        }
+      });
+    }
     await manager.shutdown();
     await new Promise((resolve) => server.close(() => resolve()));
     await fsp.rm(dataDir, { recursive: true, force: true }).catch(() => {});
   };
 
-  return { app, manager, server, url, port: actualPort, dataDir, close };
+  return {
+    app,
+    manager,
+    server,
+    url,
+    port: actualPort,
+    host,
+    dataDir,
+    lanUrls,
+    exposedToLan,
+    shouldOpen,
+    discoveryPort: discoverySocket ? DISCOVERY_PORT : null,
+    close,
+  };
 }
 
 async function main() {
   const instance = await startServer();
   console.log('');
   console.log('  Franck Book est prêt.');
-  console.log(`  Ouvrez l'application dans votre navigateur : ${instance.url}`);
+  console.log(`  Sur cet ordinateur : ${instance.url}`);
+
+  if (instance.exposedToLan && instance.lanUrls.length > 0) {
+    console.log(`  Sur votre téléphone (même Wi-Fi) : ${instance.lanUrls.join('   ')}`);
+    console.log("  L'application Android trouve le serveur automatiquement sur le Wi-Fi.");
+    try {
+      await fsp.access(APK_PATH);
+      console.log(`  Installer l'app Android : ${instance.lanUrls[0]}/app/franck-book.apk`);
+    } catch {
+      // APK non compilé : pas de lien d'installation.
+    }
+  } else {
+    console.log("  Accès Wi-Fi désactivé (HOST=127.0.0.1) : le téléphone ne peut pas joindre ce serveur.");
+  }
+
   console.log("  Laissez cette fenêtre ouverte pendant la capture. Ctrl+C pour arrêter.");
   console.log('');
 
-  openInBrowser(instance.url);
+  if (instance.shouldOpen) openInBrowser(instance.url);
 
   let stopping = false;
   const stop = async () => {

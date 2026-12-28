@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Franck Book</string>
-    <string name="loading_text">Connexion au serveur local…</string>
-    <string name="error_title">Serveur local introuvable</string>
-    <string name="error_message">Lancez Franck Book sur votre ordinateur, puis vérifiez l’adresse du serveur.\n\n• En USB : exécutez « adb reverse tcp:3000 tcp:3000 » sur l’ordinateur.\n• En Wi-Fi : saisissez l’adresse IP locale de l’ordinateur, par exemple http://192.168.1.20:3000.</string>
+    <string name="loading_text">Connexion au serveur Franck Book…</string>
+    <string name="searching_server">Recherche du serveur sur votre Wi-Fi…</string>
+    <string name="error_title">Serveur Franck Book introuvable</string>
+    <string name="error_message">Vérifiez que le téléphone et l’ordinateur sont sur le même Wi-Fi et que Franck Book est lancé sur l’ordinateur.\n\n• Wi-Fi : l’application trouve le serveur automatiquement. Vous pouvez aussi saisir l’adresse affichée sur l’ordinateur, par exemple http://192.168.1.20:3000.\n• USB : exécutez « adb reverse tcp:3000 tcp:3000 » sur l’ordinateur.</string>
+    <string name="error_discovery">Aucun serveur Franck Book trouvé sur le Wi-Fi. Vérifiez que l’ordinateur est allumé, que Franck Book y est lancé et que les deux appareils sont connectés au même réseau Wi-Fi. Vous pouvez aussi saisir l’adresse du serveur ci-dessous.</string>
     <string name="error_detail">Détail : %1$s (code %2$d)</string>
-    <string name="error_http">Le serveur local a répondu par une erreur (HTTP %1$d).</string>
+    <string name="error_http">Le serveur Franck Book a répondu par une erreur (HTTP %1$d).</string>
     <string name="server_label">Adresse du serveur</string>
     <string name="server_hint">http://192.168.1.20:3000</string>
     <string name="action_retry">Réessayer</string>
+    <string name="action_discover">Rechercher sur le Wi-Fi</string>
     <string name="action_open">Ouvrir</string>
     <string name="action_close">Fermer</string>
     <string name="error_invalid_url">Adresse invalide. Exemple : http://192.168.1.20:3000</string>

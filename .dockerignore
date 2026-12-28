@@ -1,0 +1,10 @@
+node_modules
+data
+.git
+.gitignore
+android
+docs
+tests
+*.log
+_*
+README.md

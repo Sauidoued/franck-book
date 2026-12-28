@@ -13,6 +13,8 @@ const LAUNCH_ARGS = [
   '--disable-background-timer-throttling',
   '--disable-renderer-backgrounding',
   '--disable-backgrounding-occluded-windows',
+  // Conteneurs Docker / hébergement web : /dev/shm est souvent limité à 64 Mo.
+  '--disable-dev-shm-usage',
 ];
 
 /**
@@ -54,6 +56,7 @@ function browserCandidates() {
     add('/usr/bin/google-chrome-stable', 'Google Chrome');
     add('/usr/bin/chromium', 'Chromium');
     add('/usr/bin/chromium-browser', 'Chromium');
+    add('/usr/local/bin/chromium', 'Chromium');
     add('/usr/bin/microsoft-edge', 'Microsoft Edge');
     add('/usr/bin/microsoft-edge-stable', 'Microsoft Edge');
   }

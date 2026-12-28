@@ -1,0 +1,18 @@
+# Déploiement en un clic sur Render (https://render.com/deploy?repo=https://github.com/Sauidoued/franck-book)
+# Render construit le Dockerfile (Chromium inclus) et expose le serveur en HTTPS.
+services:
+  - type: web
+    name: franck-book
+    runtime: docker
+    repo: https://github.com/Sauidoued/franck-book
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/info
+    autoDeploy: true
+    envVars:
+      - key: SCRIBCAPTURE_NO_OPEN
+        value: "1"
+      - key: SCRIBCAPTURE_MAX_PAGES
+        value: "500"
