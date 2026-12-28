@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#F5F0E6</color>
+    <color name="surface">#FFFDF9</color>
+    <color name="ink">#1B2233</color>
+    <color name="muted">#5F6674</color>
+    <color name="coral">#E85D3F</color>
+    <color name="coral_deep">#C9482D</color>
+    <color name="coral_soft">#FBE1D7</color>
+    <color name="line">#D9D3C7</color>
+    <color name="white">#FFFFFF</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>

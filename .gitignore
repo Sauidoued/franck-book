@@ -1,0 +1,21 @@
+# Dépendances et données locales
+node_modules/
+data/
+*.log
+
+# Android (voir aussi android/.gitignore)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+android/keystore/
+android/.idea/
+*.iml
+
+# Système
+.DS_Store
+Thumbs.db
+
+# Fichiers temporaires de diagnostic
+_*
