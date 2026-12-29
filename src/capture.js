@@ -29,14 +29,14 @@ function isLowMemory() {
 const LOW_MEMORY = isLowMemory();
 
 // Réglages surchargeables par variables d'environnement : en mode mémoire
-// limitée, la résolution de capture est réduite (viewport 1152 × 800, échelle
+// limitée, la résolution de capture est réduite (viewport 1024 × 768, échelle
 // 1,25, JPEG 85) pour que Chromium tienne dans 512 Mo de RAM.
 const VIEWPORT = {
   width: Math.round(
-    envNumber('SCRIBCAPTURE_VIEWPORT_WIDTH', LOW_MEMORY ? 1152 : 1440, 640, 2560)
+    envNumber('SCRIBCAPTURE_VIEWPORT_WIDTH', LOW_MEMORY ? 1024 : 1440, 640, 2560)
   ),
   height: Math.round(
-    envNumber('SCRIBCAPTURE_VIEWPORT_HEIGHT', LOW_MEMORY ? 800 : 1000, 480, 1600)
+    envNumber('SCRIBCAPTURE_VIEWPORT_HEIGHT', LOW_MEMORY ? 768 : 1000, 480, 1600)
   ),
 };
 const SCREENSHOT_SCALE = envNumber('SCRIBCAPTURE_SCALE', LOW_MEMORY ? 1.25 : 2, 1, 3);
@@ -489,10 +489,37 @@ async function captureToPdf({ url, outDir, signal, onProgress = () => {}, maxPag
       timezoneId: 'Europe/Paris',
       userAgent: USER_AGENT,
       colorScheme: 'light',
+      // Les service workers ne servent pas au rendu du document et consomment
+      // de la mémoire : on les désactive, surtout en mode mémoire limitée.
+      serviceWorkers: 'block',
       extraHTTPHeaders: {
         'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.6',
       },
     });
+
+    if (LOW_MEMORY) {
+      // En mode mémoire limitée (offre gratuite Render : 512 Mo), on coupe les
+      // publicités, traqueurs et médias tiers qui ne participent pas au rendu
+      // des pages du document. Les ressources Scribd (texte, images, polices,
+      // scripts du lecteur) ne sont jamais bloquées.
+      const BLOCKED_HOSTS =
+        /(^|\.)(googletagmanager\.com|google-analytics\.com|googlesyndication\.com|doubleclick\.net|googleadservices\.com|amazon-adsystem\.com|criteo\.com|criteo\.net|taboola\.com|outbrain\.com|scorecardresearch\.com|quantserve\.com|connect\.facebook\.net|facebook\.net|adsrvr\.org|pubmatic\.com|rubiconproject\.com|casalemedia\.com|adnxs\.com|teads\.tv|spotxchange\.com|3lift\.com|hotjar\.com|newrelic\.com|nr-data\.net|bugsnag\.com|sentry\.io|datadoghq\.com|branch\.io|appsflyer\.com|adjust\.com|bing\.com|bat\.bing\.com|clarity\.ms)$/i;
+      await context.route('**/*', async (route) => {
+        const request = route.request();
+        const type = request.resourceType();
+        let host = '';
+        try {
+          host = new URL(request.url()).hostname;
+        } catch {
+          host = '';
+        }
+        if (type === 'media' || type === 'ping' || type === 'websocket' || BLOCKED_HOSTS.test(host)) {
+          await route.abort().catch(() => {});
+          return;
+        }
+        await route.continue().catch(() => {});
+      });
+    }
 
     const page = await context.newPage();
     page.setDefaultTimeout(30000);

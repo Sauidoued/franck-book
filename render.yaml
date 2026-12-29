@@ -21,9 +21,9 @@ services:
       - key: SCRIBCAPTURE_LOW_MEMORY
         value: "1"
       - key: SCRIBCAPTURE_VIEWPORT_WIDTH
-        value: "1152"
+        value: "1024"
       - key: SCRIBCAPTURE_VIEWPORT_HEIGHT
-        value: "800"
+        value: "768"
       - key: SCRIBCAPTURE_SCALE
         value: "1.25"
       - key: SCRIBCAPTURE_JPEG_QUALITY

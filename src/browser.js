@@ -7,7 +7,7 @@ const { AppError } = require('./errors');
 
 const LAUNCH_ARGS = [
   '--disable-blink-features=AutomationControlled',
-  '--disable-features=Translate,MediaRouter,OptimizationHints',
+  '--disable-features=Translate,MediaRouter,OptimizationHints,SitePerProcess,IsolateOrigins,IsolateOriginsForTesting',
   '--hide-scrollbars',
   '--mute-audio',
   '--disable-background-timer-throttling',
@@ -37,13 +37,26 @@ function launchArgs() {
   if (isLowMemory()) {
     args.push(
       '--disable-gpu',
+      '--disable-software-rasterizer',
       '--disable-extensions',
       '--disable-component-update',
       '--disable-sync',
       '--disable-background-networking',
+      '--disable-breakpad',
+      '--disable-crash-reporter',
+      '--disable-client-side-phishing-detection',
+      '--disable-default-apps',
+      '--no-first-run',
       '--renderer-process-limit=1',
-      '--js-flags=--max-old-space-size=192'
+      '--process-per-site',
+      '--js-flags=--max-old-space-size=128'
     );
+    // Un seul processus Chromium : indispensable pour tenir dans les 512 Mo de
+    // l'offre gratuite Render. SCRIBCAPTURE_SINGLE_PROCESS=0 permet de revenir
+    // à un lancement multi-processus si besoin.
+    if (process.env.SCRIBCAPTURE_SINGLE_PROCESS !== '0') {
+      args.push('--no-zygote', '--single-process');
+    }
   }
   return args;
 }
