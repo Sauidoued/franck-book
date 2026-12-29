@@ -92,10 +92,10 @@ Toutes les options sont des variables d'environnement, à définir avant `npm st
 | `SCRIBCAPTURE_BROWSER_PATH` | détection automatique | Chemin explicite vers Chrome, Edge ou Chromium (utile en Docker/Linux). |
 | `SCRIBCAPTURE_NO_OPEN` | non défini | Mettez `1` pour ne pas ouvrir le navigateur au démarrage. |
 | `SCRIBCAPTURE_DEBUG` | non défini | Mettez `1` pour journaliser les requêtes et les étapes de capture (diagnostic). |
-| `SCRIBCAPTURE_LOW_MEMORY` | activé sur Render | `1` réduit l'empreinte de Chromium (processus unique, publicités et traqueurs tiers bloqués, viewport 1024 × 768, échelle 1,25, JPEG 85) pour tenir dans 512 Mo de RAM. Automatique quand `RENDER=true` ; `0` force le mode normal. |
+| `SCRIBCAPTURE_LOW_MEMORY` | activé sur Render | `1` réduit l'empreinte de Chromium (processus unique, publicités et traqueurs tiers bloqués, viewport 512 × 384, échelle 1, JPEG 85) pour tenir dans 512 Mo de RAM. Automatique quand `RENDER=true` ; `0` force le mode normal. |
 | `SCRIBCAPTURE_SINGLE_PROCESS` | `1` en mode mémoire limitée | `0` désactive `--single-process` (diagnostic) tout en gardant les autres réglages mémoire. |
-| `SCRIBCAPTURE_VIEWPORT_WIDTH` / `SCRIBCAPTURE_VIEWPORT_HEIGHT` | `1440` / `1000` (`1024` / `768` en mode mémoire limitée) | Dimensions logiques de la fenêtre de capture. |
-| `SCRIBCAPTURE_SCALE` | `2` (`1.25` en mode mémoire limitée) | Facteur d'échelle (deviceScaleFactor) des captures. |
+| `SCRIBCAPTURE_VIEWPORT_WIDTH` / `SCRIBCAPTURE_VIEWPORT_HEIGHT` | `1440` / `1000` (`512` / `384` en mode mémoire limitée) | Dimensions logiques de la fenêtre de capture. En mode mémoire limitée, ces valeurs sont plafonnées à 512 × 384. |
+| `SCRIBCAPTURE_SCALE` | `2` (`1` en mode mémoire limitée) | Facteur d'échelle (deviceScaleFactor) des captures ; plafonné à 1 en mode mémoire limitée. |
 | `SCRIBCAPTURE_JPEG_QUALITY` | `90` (`85` en mode mémoire limitée) | Qualité JPEG des captures (40 à 100). |
 
 ## Déploiement web (Render / Docker)

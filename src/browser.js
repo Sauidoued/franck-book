@@ -38,6 +38,8 @@ function launchArgs() {
     args.push(
       '--disable-gpu',
       '--disable-software-rasterizer',
+      '--disable-accelerated-2d-canvas',
+      '--enable-low-end-device-mode',
       '--disable-extensions',
       '--disable-component-update',
       '--disable-sync',

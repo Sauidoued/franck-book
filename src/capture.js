@@ -30,17 +30,18 @@ const LOW_MEMORY = isLowMemory();
 
 // Réglages surchargeables par variables d'environnement : en mode mémoire
 // limitée, la résolution de capture est réduite et plafonnée (viewport
-// 1024 × 768, échelle 1,25, JPEG 85) pour que Chromium tienne dans 512 Mo de
-// RAM, même si d'anciennes valeurs plus élevées restent configurées.
+// 512 × 384, échelle 1, JPEG 85) pour que Chromium tienne dans 512 Mo de RAM
+// et reste fluide sur 0,1 CPU, même si d'anciennes valeurs plus élevées
+// restent configurées côté hébergeur.
 const VIEWPORT = {
   width: Math.round(
-    envNumber('SCRIBCAPTURE_VIEWPORT_WIDTH', LOW_MEMORY ? 1024 : 1440, 640, LOW_MEMORY ? 1024 : 2560)
+    envNumber('SCRIBCAPTURE_VIEWPORT_WIDTH', LOW_MEMORY ? 512 : 1440, 320, LOW_MEMORY ? 512 : 2560)
   ),
   height: Math.round(
-    envNumber('SCRIBCAPTURE_VIEWPORT_HEIGHT', LOW_MEMORY ? 768 : 1000, 480, LOW_MEMORY ? 768 : 1600)
+    envNumber('SCRIBCAPTURE_VIEWPORT_HEIGHT', LOW_MEMORY ? 384 : 1000, 240, LOW_MEMORY ? 384 : 1600)
   ),
 };
-const SCREENSHOT_SCALE = envNumber('SCRIBCAPTURE_SCALE', LOW_MEMORY ? 1.25 : 2, 1, LOW_MEMORY ? 1.25 : 3);
+const SCREENSHOT_SCALE = envNumber('SCRIBCAPTURE_SCALE', LOW_MEMORY ? 1 : 2, 1, LOW_MEMORY ? 1 : 3);
 const JPEG_QUALITY = Math.round(
   envNumber('SCRIBCAPTURE_JPEG_QUALITY', LOW_MEMORY ? 85 : 90, 40, LOW_MEMORY ? 85 : 100)
 );
