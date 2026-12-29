@@ -1,0 +1,18 @@
+# Fichiers inutiles ou sensibles pour le déploiement Vercel
+node_modules/
+android/
+data/
+docs/
+tests/
+.git/
+.vercel/
+dist-vercel/
+*.log
+.env
+.env.*
+/Dockerfile
+/.dockerignore
+/render.yaml
+/demarrer.cmd
+/logo.png
+_*

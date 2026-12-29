@@ -6,6 +6,8 @@ import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -17,7 +19,9 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -50,6 +54,8 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.util.List;
@@ -314,6 +320,30 @@ public class MainActivity extends AppCompatActivity {
                 enqueueDownload(uri, fileName, webView.getSettings().getUserAgentString());
             });
         }
+
+        /**
+         * Enregistre un PDF assemblé dans le navigateur (déploiement Vercel)
+         * et transmis en base64 par l'interface. Le fichier est créé dans
+         * Téléchargements/Franck Book via MediaStore, puis proposé à l'ouverture.
+         */
+        @JavascriptInterface
+        public boolean savePdfBase64(final String base64, final String suggestedName) {
+            if (base64 == null || base64.isEmpty() || base64.length() > 256 * 1024 * 1024) {
+                return false;
+            }
+            runOnUiThread(() -> {
+                if (webView == null) return;
+                String pageUrl = webView.getUrl();
+                if (pageUrl == null || !isServerOrigin(Uri.parse(pageUrl))) {
+                    Toast.makeText(MainActivity.this, R.string.download_refused, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                final String fileName = uniqueFileName(sanitizeFileName(suggestedName), null);
+                Toast.makeText(MainActivity.this, R.string.download_started, Toast.LENGTH_SHORT).show();
+                new Thread(() -> writePdfBase64ToDownloads(base64, fileName), "franck-book-save").start();
+            });
+            return true;
+        }
     }
 
     private String readClipboardText() {
@@ -570,6 +600,81 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(this, R.string.pdf_unavailable, Toast.LENGTH_LONG).show();
                 return;
             }
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, "application/pdf");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            Log.w(TAG, "Ouverture du PDF impossible", e);
+            Toast.makeText(this, R.string.no_pdf_app, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void writePdfBase64ToDownloads(String base64, String fileName) {
+        Uri savedUri = null;
+        try {
+            byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+            if (bytes.length < 5
+                || bytes[0] != '%'
+                || bytes[1] != 'P'
+                || bytes[2] != 'D'
+                || bytes[3] != 'F'
+                || bytes[4] != '-') {
+                throw new IOException("Contenu PDF invalide");
+            }
+
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+            values.put(
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                Environment.DIRECTORY_DOWNLOADS + "/" + DOWNLOAD_SUBDIR
+            );
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+            ContentResolver resolver = getContentResolver();
+            savedUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (savedUri == null) throw new IOException("Insertion MediaStore refusée");
+
+            try (OutputStream out = resolver.openOutputStream(savedUri, "w")) {
+                if (out == null) throw new IOException("Flux de sortie indisponible");
+                out.write(bytes);
+                out.flush();
+            }
+
+            ContentValues publish = new ContentValues();
+            publish.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            resolver.update(savedUri, publish, null, null);
+
+            final Uri openUri = savedUri;
+            savedUri = null;
+            final String sizeLabel = Math.max(1, Math.round(bytes.length / 1024f)) + " Ko";
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                new AlertDialog.Builder(this)
+                    .setTitle(R.string.download_done_title)
+                    .setMessage(getString(R.string.download_done_message, fileName) + " (" + sizeLabel + ")")
+                    .setPositiveButton(R.string.action_open, (dialog, which) -> openLocalPdf(openUri))
+                    .setNegativeButton(R.string.action_close, null)
+                    .show();
+            });
+        } catch (Exception e) {
+            Log.e(TAG, "Échec de l'enregistrement du PDF", e);
+            if (savedUri != null) {
+                try {
+                    getContentResolver().delete(savedUri, null, null);
+                } catch (Exception ignored) {
+                    // Nettoyage facultatif de l'entrée MediaStore incomplète.
+                }
+            }
+            runOnUiThread(() ->
+                Toast.makeText(MainActivity.this, R.string.download_start_error, Toast.LENGTH_LONG).show()
+            );
+        }
+    }
+
+    private void openLocalPdf(Uri uri) {
+        try {
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.setDataAndType(uri, "application/pdf");
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);

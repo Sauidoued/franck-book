@@ -2,6 +2,8 @@
 node_modules/
 data/
 *.log
+.vercel/
+dist-vercel/
 
 # Android (voir aussi android/.gitignore)
 android/.gradle/

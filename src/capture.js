@@ -5,7 +5,7 @@ const fsp = require('fs/promises');
 
 const { AppError } = require('./errors');
 const { isScribdHost } = require('./url');
-const { launchBrowser } = require('./browser');
+const { launchBrowser, isServerless } = require('./browser');
 const { buildPdfFromImages } = require('./pdf');
 
 const USER_AGENT =
@@ -27,24 +27,52 @@ function isLowMemory() {
 }
 
 const LOW_MEMORY = isLowMemory();
+const SERVERLESS = isServerless();
 
 // Réglages surchargeables par variables d'environnement : en mode mémoire
 // limitée, la résolution de capture est réduite et plafonnée (viewport
 // 512 × 384, échelle 1, JPEG 85) pour que Chromium tienne dans 512 Mo de RAM
 // et reste fluide sur 0,1 CPU, même si d'anciennes valeurs plus élevées
-// restent configurées côté hébergeur.
+// restent configurées côté hébergeur. En serverless (Vercel : 2 Go, 1 vCPU,
+// réponse streamée), on utilise un compromis 1024 × 768, échelle 1, JPEG 82.
 const VIEWPORT = {
   width: Math.round(
-    envNumber('SCRIBCAPTURE_VIEWPORT_WIDTH', LOW_MEMORY ? 512 : 1440, 320, LOW_MEMORY ? 512 : 2560)
+    envNumber(
+      'SCRIBCAPTURE_VIEWPORT_WIDTH',
+      LOW_MEMORY ? 512 : SERVERLESS ? 1024 : 1440,
+      320,
+      LOW_MEMORY ? 512 : SERVERLESS ? 1024 : 2560
+    )
   ),
   height: Math.round(
-    envNumber('SCRIBCAPTURE_VIEWPORT_HEIGHT', LOW_MEMORY ? 384 : 1000, 240, LOW_MEMORY ? 384 : 1600)
+    envNumber(
+      'SCRIBCAPTURE_VIEWPORT_HEIGHT',
+      LOW_MEMORY ? 384 : SERVERLESS ? 768 : 1000,
+      240,
+      LOW_MEMORY ? 384 : SERVERLESS ? 768 : 1600
+    )
   ),
 };
-const SCREENSHOT_SCALE = envNumber('SCRIBCAPTURE_SCALE', LOW_MEMORY ? 1 : 2, 1, LOW_MEMORY ? 1 : 3);
-const JPEG_QUALITY = Math.round(
-  envNumber('SCRIBCAPTURE_JPEG_QUALITY', LOW_MEMORY ? 85 : 90, 40, LOW_MEMORY ? 85 : 100)
+const SCREENSHOT_SCALE = envNumber(
+  'SCRIBCAPTURE_SCALE',
+  LOW_MEMORY ? 1 : SERVERLESS ? 1 : 2,
+  1,
+  LOW_MEMORY ? 1 : SERVERLESS ? 1 : 3
 );
+const JPEG_QUALITY = Math.round(
+  envNumber(
+    'SCRIBCAPTURE_JPEG_QUALITY',
+    LOW_MEMORY ? 85 : SERVERLESS ? 82 : 90,
+    40,
+    LOW_MEMORY ? 85 : SERVERLESS ? 85 : 100
+  )
+);
+
+// Publicités, traqueurs et médias tiers qui ne participent pas au rendu des
+// pages. Les ressources Scribd (texte, images, polices, scripts du lecteur) ne
+// sont jamais bloquées.
+const BLOCKED_HOSTS =
+  /(^|\.)(googletagmanager\.com|google-analytics\.com|googlesyndication\.com|doubleclick\.net|googleadservices\.com|amazon-adsystem\.com|criteo\.com|criteo\.net|taboola\.com|outbrain\.com|scorecardresearch\.com|quantserve\.com|connect\.facebook\.net|facebook\.net|adsrvr\.org|pubmatic\.com|rubiconproject\.com|casalemedia\.com|adnxs\.com|teads\.tv|spotxchange\.com|3lift\.com|hotjar\.com|newrelic\.com|nr-data\.net|bugsnag\.com|sentry\.io|datadoghq\.com|branch\.io|appsflyer\.com|adjust\.com|bing\.com|bat\.bing\.com|clarity\.ms)$/i;
 const LONG_SIDE_PT = 648; // 9 pouces : format proche d'une page 6 × 9 du lecteur Scribd.
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -323,6 +351,48 @@ async function revealPageAndWait(page, pageNumber, signal) {
   return info;
 }
 
+/**
+ * Ouvre un contexte de navigateur configuré pour le lecteur Scribd. En mode
+ * mémoire limitée (Render gratuit) ou serverless (Vercel), les publicités,
+ * traqueurs et médias tiers sont bloqués pour économiser mémoire et CPU.
+ */
+async function createScribdContext(browser) {
+  const context = await browser.newContext({
+    viewport: VIEWPORT,
+    deviceScaleFactor: SCREENSHOT_SCALE,
+    locale: 'fr-FR',
+    timezoneId: 'Europe/Paris',
+    userAgent: USER_AGENT,
+    colorScheme: 'light',
+    // Les service workers ne servent pas au rendu du document et consomment
+    // de la mémoire : on les désactive.
+    serviceWorkers: 'block',
+    extraHTTPHeaders: {
+      'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.6',
+    },
+  });
+
+  if (LOW_MEMORY || SERVERLESS) {
+    await context.route('**/*', async (route) => {
+      const request = route.request();
+      const type = request.resourceType();
+      let host = '';
+      try {
+        host = new URL(request.url()).hostname;
+      } catch {
+        host = '';
+      }
+      if (type === 'media' || type === 'ping' || type === 'websocket' || BLOCKED_HOSTS.test(host)) {
+        await route.abort().catch(() => {});
+        return;
+      }
+      await route.continue().catch(() => {});
+    });
+  }
+
+  return context;
+}
+
 async function cleanupCaptureRoot(page) {
   try {
     await page.evaluate(() => {
@@ -484,45 +554,7 @@ async function captureToPdf({ url, outDir, signal, onProgress = () => {}, maxPag
     browser = launched.browser;
     throwIfCancelled(signal);
 
-    const context = await browser.newContext({
-      viewport: VIEWPORT,
-      deviceScaleFactor: SCREENSHOT_SCALE,
-      locale: 'fr-FR',
-      timezoneId: 'Europe/Paris',
-      userAgent: USER_AGENT,
-      colorScheme: 'light',
-      // Les service workers ne servent pas au rendu du document et consomment
-      // de la mémoire : on les désactive, surtout en mode mémoire limitée.
-      serviceWorkers: 'block',
-      extraHTTPHeaders: {
-        'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.6',
-      },
-    });
-
-    if (LOW_MEMORY) {
-      // En mode mémoire limitée (offre gratuite Render : 512 Mo), on coupe les
-      // publicités, traqueurs et médias tiers qui ne participent pas au rendu
-      // des pages du document. Les ressources Scribd (texte, images, polices,
-      // scripts du lecteur) ne sont jamais bloquées.
-      const BLOCKED_HOSTS =
-        /(^|\.)(googletagmanager\.com|google-analytics\.com|googlesyndication\.com|doubleclick\.net|googleadservices\.com|amazon-adsystem\.com|criteo\.com|criteo\.net|taboola\.com|outbrain\.com|scorecardresearch\.com|quantserve\.com|connect\.facebook\.net|facebook\.net|adsrvr\.org|pubmatic\.com|rubiconproject\.com|casalemedia\.com|adnxs\.com|teads\.tv|spotxchange\.com|3lift\.com|hotjar\.com|newrelic\.com|nr-data\.net|bugsnag\.com|sentry\.io|datadoghq\.com|branch\.io|appsflyer\.com|adjust\.com|bing\.com|bat\.bing\.com|clarity\.ms)$/i;
-      await context.route('**/*', async (route) => {
-        const request = route.request();
-        const type = request.resourceType();
-        let host = '';
-        try {
-          host = new URL(request.url()).hostname;
-        } catch {
-          host = '';
-        }
-        if (type === 'media' || type === 'ping' || type === 'websocket' || BLOCKED_HOSTS.test(host)) {
-          await route.abort().catch(() => {});
-          return;
-        }
-        await route.continue().catch(() => {});
-      });
-    }
-
+    const context = await createScribdContext(browser);
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
 
@@ -757,4 +789,10 @@ module.exports = {
   computePdfPageSize,
   SCREENSHOT_SCALE,
   LONG_SIDE_PT,
+  createScribdContext,
+  revealPageAndWait,
+  capturePageScreenshot,
+  readDocumentMetadata,
+  throwIfCancelled,
+  USER_AGENT,
 };

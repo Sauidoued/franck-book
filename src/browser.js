@@ -29,6 +29,18 @@ function isLowMemory() {
 }
 
 /**
+ * Environnement serverless (Vercel / AWS Lambda) : Chromium est fourni par
+ * @sparticuz/chromium car aucun navigateur n'est installé sur l'hôte.
+ */
+function isServerless() {
+  return (
+    process.env.VERCEL === '1' ||
+    process.env.VERCEL === 'true' ||
+    Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME)
+  );
+}
+
+/**
  * Options de lancement. En mode mémoire limitée, on réduit l'empreinte de
  * Chromium pour rester sous 512 Mo de RAM.
  */
@@ -55,8 +67,9 @@ function launchArgs() {
     );
     // Un seul processus Chromium : indispensable pour tenir dans les 512 Mo de
     // l'offre gratuite Render. SCRIBCAPTURE_SINGLE_PROCESS=0 permet de revenir
-    // à un lancement multi-processus si besoin.
-    if (process.env.SCRIBCAPTURE_SINGLE_PROCESS !== '0') {
+    // à un lancement multi-processus si besoin. En serverless (Vercel, 2 Go),
+    // @sparticuz/chromium gère lui-même ses processus.
+    if (process.env.SCRIBCAPTURE_SINGLE_PROCESS !== '0' && !isServerless()) {
       args.push('--no-zygote', '--single-process');
     }
   }
@@ -111,10 +124,36 @@ function browserCandidates() {
 }
 
 function detectBrowser() {
+  if (isServerless()) return 'Chromium serverless';
   return browserCandidates()[0]?.label || null;
 }
 
+async function launchServerlessBrowser() {
+  try {
+    const chromiumModule = require('@sparticuz/chromium');
+    const sparticuz = chromiumModule.default || chromiumModule;
+    const executablePath = await sparticuz.executablePath();
+    const browser = await chromium.launch({
+      executablePath,
+      headless: true,
+      args: [...sparticuz.args, ...launchArgs()],
+    });
+    return { browser, label: 'Chromium serverless' };
+  } catch (err) {
+    console.error('[ScribCapture] Échec du lancement de Chromium serverless :', err);
+    throw new AppError(
+      'BROWSER_NOT_FOUND',
+      "Impossible de démarrer Chromium sur le serveur. Réessayez dans un instant.",
+      500
+    );
+  }
+}
+
 async function launchBrowser() {
+  if (isServerless()) {
+    return launchServerlessBrowser();
+  }
+
   const attempts = browserCandidates().map((candidate) => ({
     launch: { executablePath: candidate.executablePath },
     label: candidate.label,
@@ -155,4 +194,4 @@ async function launchBrowser() {
   );
 }
 
-module.exports = { launchBrowser, detectBrowser };
+module.exports = { launchBrowser, detectBrowser, isLowMemory, isServerless };

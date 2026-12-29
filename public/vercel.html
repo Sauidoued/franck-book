@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Franck Book — Du lien Scribd au PDF</title>
+  <meta name="description" content="Collez un lien Scribd : Franck Book photographie chaque page affichée par le lecteur, puis l'assemble dans un PDF haute définition.">
+  <meta name="theme-color" content="#f5f0e6">
+  <link rel="icon" href="/logo.png" type="image/png">
+  <link rel="apple-touch-icon" href="/logo.png">
+  <link rel="preload" href="/fonts/newsreader-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-link" viewBox="0 0 24 24">
+      <path d="M10.2 13.8a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M13.8 10.2a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.4-1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24">
+      <rect x="6" y="5" width="12" height="16" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M9.5 5.2V4.4A1.6 1.6 0 0 1 11.1 2.8h1.8a1.6 1.6 0 0 1 1.6 1.6v.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M9.2 10.5h5.6M9.2 14.2h3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24">
+      <path d="M5 12h13M13 6.5 18.5 12 13 17.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24">
+      <path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-x" viewBox="0 0 24 24">
+      <path d="m6.5 6.5 11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="m5.5 12.5 4.2 4.2L18.8 7.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-file" viewBox="0 0 24 24">
+      <path d="M7 3.5h7l4.5 4.5v11.5A1.8 1.8 0 0 1 16.7 21.3H7A1.8 1.8 0 0 1 5.2 19.5V5.3A1.8 1.8 0 0 1 7 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M13.8 3.8v4.5h4.5M8.8 12.4h6.4M8.8 16h4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.6h-4.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+      <path d="M12 4.2 21 19.5H3L12 4.2Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M12 9.5v4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="12" cy="16.8" r="1.1" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 3.2 19 6v5.4c0 4.3-2.8 7.5-7 9.4-4.2-1.9-7-5.1-7-9.4V6l7-2.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="m8.8 12.1 2.2 2.2 4.3-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24">
+      <path d="M4 9V6.2A2.2 2.2 0 0 1 6.2 4H9M15 4h2.8A2.2 2.2 0 0 1 20 6.2V9M20 15v2.8a2.2 2.2 0 0 1-2.2 2.2H15M9 20H6.2A2.2 2.2 0 0 1 4 17.8V15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+      <path d="M4 12h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24">
+      <path d="m12 3.5 8.5 4.4L12 12.3 3.5 7.9 12 3.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="m4.2 12 7.8 4 7.8-4M4.2 16.1l7.8 4 7.8-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M12 7.6V12l3 1.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Franck Book, accueil">
+      <img class="brand-logo" src="/logo.png" alt="Franck" width="106" height="32">
+      <span class="brand-name">Book</span>
+    </a>
+
+    <nav class="topnav" aria-label="Navigation principale">
+      <a href="#fonctionnement">Fonctionnement</a>
+      <span class="server-pill" id="server-pill"><span class="server-dot" aria-hidden="true"></span><span id="server-pill-text">Prêt</span></span>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span>Scribd vers PDF</p>
+        <h1 id="hero-title">Collez le lien.<br><em>Obtenez le PDF.</em></h1>
+        <p class="lead">Franck Book ouvre le document, photographie chaque page telle qu'elle apparaît dans le lecteur Scribd, puis les assemble dans un PDF haute définition prêt à télécharger.</p>
+
+        <form class="capture-form" id="capture-form" novalidate>
+          <label class="field-label" for="url-input">Lien du document Scribd</label>
+          <div class="field-shell" id="field-shell">
+            <span class="field-icon" aria-hidden="true"><svg><use href="#i-link"/></svg></span>
+            <input id="url-input" name="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://fr.scribd.com/document/…" aria-describedby="field-error field-hint">
+            <button type="button" class="clear-btn" id="clear-btn" aria-label="Effacer le lien" hidden><svg><use href="#i-x"/></svg></button>
+            <button type="button" class="paste-btn" id="paste-btn"><svg aria-hidden="true"><use href="#i-clipboard"/></svg><span>Coller</span></button>
+          </div>
+          <p class="field-error" id="field-error" role="alert" hidden></p>
+          <button type="submit" class="submit-btn" id="submit-btn">
+            <span class="submit-label" id="submit-label">Capturer en PDF</span>
+            <span class="submit-icon" aria-hidden="true"><svg><use href="#i-arrow-right"/></svg></span>
+          </button>
+          <p class="field-hint" id="field-hint"><span class="hint-dot" aria-hidden="true"></span>Collez un lien Scribd : la capture démarre automatiquement.</p>
+        </form>
+
+        <ul class="feature-row" aria-label="Points forts">
+          <li><span class="feature-check" aria-hidden="true"><svg><use href="#i-check"/></svg></span>Haute définition</li>
+          <li><span class="feature-check" aria-hidden="true"><svg><use href="#i-check"/></svg></span>Toutes les pages visibles</li>
+          <li><span class="feature-check" aria-hidden="true"><svg><use href="#i-check"/></svg></span>Aucun compte Scribd</li>
+        </ul>
+      </div>
+
+      <aside class="stage" aria-label="Aperçu de la capture">
+        <div class="stage-card" id="stage-card" data-state="idle">
+          <div class="stage-head">
+            <span class="stage-kicker" id="stage-kicker">Aperçu</span>
+            <span class="stage-state" id="stage-state"><span class="pulse-dot" aria-hidden="true"></span><span id="stage-state-text">En veille</span></span>
+          </div>
+
+          <div class="stage-pane stage-idle" id="pane-idle">
+            <div class="paper-scene" aria-hidden="true">
+              <div class="sheet sheet-back"></div>
+              <div class="sheet sheet-mid"></div>
+              <div class="sheet sheet-front">
+                <div class="sheet-top">
+                  <span class="sheet-badge"><svg><use href="#i-file"/></svg></span>
+                  <span class="sheet-tag">PDF</span>
+                </div>
+                <div class="sheet-line line-strong"></div>
+                <div class="sheet-line w-88"></div>
+                <div class="sheet-line w-70"></div>
+                <div class="sheet-cover"></div>
+                <div class="sheet-line w-94"></div>
+                <div class="sheet-line w-78"></div>
+                <div class="sheet-line w-52"></div>
+                <div class="sheet-scan"></div>
+              </div>
+            </div>
+            <div class="idle-caption">
+              <strong>Votre PDF se construira ici.</strong>
+              <span>Page après page, en direct.</span>
+            </div>
+          </div>
+
+          <div class="stage-pane stage-active" id="pane-active" hidden>
+            <div class="active-layout">
+              <div class="preview-frame">
+                <div class="preview-paper" id="preview-paper">
+                  <div class="preview-skeleton" id="preview-skeleton">
+                    <svg aria-hidden="true"><use href="#i-file"/></svg>
+                    <span>En attente de la première page…</span>
+                  </div>
+                  <img id="preview-img" alt="Dernière page capturée" hidden>
+                  <div class="scanline" aria-hidden="true"></div>
+                </div>
+                <div class="preview-chip" id="preview-chip" hidden>
+                  <span class="chip-label">Page</span>
+                  <strong id="page-now">0</strong>
+                  <span class="chip-sep">/</span>
+                  <span id="page-total">0</span>
+                </div>
+              </div>
+              <div class="active-info">
+                <p class="active-eyebrow" id="active-eyebrow">Capture en cours</p>
+                <h2 class="active-message" id="active-message">Ouverture du navigateur…</h2>
+                <p class="active-doc" id="active-doc" hidden></p>
+                <div class="progress-block">
+                  <div class="progress-meta"><span id="progress-label">Progression</span><strong id="progress-pct">0 %</strong></div>
+                  <div class="progress-track" id="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progression de la capture">
+                    <div class="progress-fill" id="progress-fill"></div>
+                  </div>
+                </div>
+                <dl class="active-stats">
+                  <div><dt>Temps écoulé</dt><dd id="stat-timer">00:00</dd></div>
+                  <div><dt>Pages capturées</dt><dd id="stat-pages">0</dd></div>
+                </dl>
+                <button type="button" class="ghost-btn" id="cancel-btn"><svg aria-hidden="true"><use href="#i-x"/></svg><span id="cancel-btn-text">Annuler la capture</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stage-pane stage-done" id="pane-done" hidden>
+            <div class="done-layout">
+              <div class="done-preview">
+                <div class="done-sheet">
+                  <div class="done-sheet-fallback" id="done-sheet-fallback"><svg aria-hidden="true"><use href="#i-file"/></svg></div>
+                  <img id="done-img" alt="Première page du PDF" hidden>
+                </div>
+                <div class="done-badge" aria-hidden="true"><svg><use href="#i-check"/></svg></div>
+              </div>
+              <div class="done-info">
+                <p class="done-eyebrow">PDF prêt</p>
+                <h2 class="done-title" id="done-title">Votre document est prêt</h2>
+                <dl class="done-stats">
+                  <div><dt>Pages</dt><dd id="done-pages">—</dd></div>
+                  <div><dt>Poids</dt><dd id="done-size">—</dd></div>
+                  <div><dt>Durée</dt><dd id="done-duration">—</dd></div>
+                </dl>
+                <div class="done-notice" id="done-notice" role="status" hidden>
+                  <strong>PDF partiel</strong>
+                  <span id="done-notice-text"></span>
+                </div>
+                <a class="download-btn" id="download-btn" href="#" download><svg aria-hidden="true"><use href="#i-download"/></svg><span id="download-label">Télécharger le PDF</span></a>
+                <button type="button" class="ghost-btn" id="again-btn"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Capturer un autre lien</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stage-pane stage-error" id="pane-error" hidden>
+            <div class="error-icon" aria-hidden="true"><svg><use href="#i-alert"/></svg></div>
+            <h2 class="error-title" id="error-title">La capture s'est arrêtée</h2>
+            <p class="error-message" id="error-message"></p>
+            <div class="error-actions">
+              <button type="button" class="retry-btn" id="retry-btn"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span id="retry-btn-text">Réessayer</span></button>
+            </div>
+          </div>
+
+          <div class="stage-foot">
+            <span class="foot-note"><svg aria-hidden="true"><use href="#i-shield"/></svg>Pages visibles uniquement, sans contournement.</span>
+            <span class="foot-count" id="stage-foot-count">0 page</span>
+          </div>
+        </div>
+        <div class="stage-shadow" aria-hidden="true"></div>
+      </aside>
+    </section>
+
+    <section class="steps" id="fonctionnement" aria-labelledby="steps-title">
+      <div class="section-head">
+        <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span>Fonctionnement</p>
+        <h2 id="steps-title">Trois étapes, <em>zéro friction.</em></h2>
+      </div>
+      <ol class="steps-grid">
+        <li class="step-card">
+          <span class="step-num" aria-hidden="true">01</span>
+          <span class="step-icon step-icon-coral" aria-hidden="true"><svg><use href="#i-link"/></svg></span>
+          <h3>Collez le lien</h3>
+          <p>Copiez l'adresse d'un document Scribd, puis collez-la dans le champ. La capture démarre toute seule. Vous pouvez essayer avec <button type="button" class="example-link" id="example-link">Sanford Journal of Public Policy</button>.</p>
+        </li>
+        <li class="step-card">
+          <span class="step-num" aria-hidden="true">02</span>
+          <span class="step-icon step-icon-teal" aria-hidden="true"><svg><use href="#i-scan"/></svg></span>
+          <h3>Chaque page est capturée</h3>
+          <p>Franck Book parcourt le lecteur, attend le chargement des polices et des images, puis photographie chaque page en haute résolution, sans les menus ni les publicités.</p>
+        </li>
+        <li class="step-card">
+          <span class="step-num" aria-hidden="true">03</span>
+          <span class="step-icon step-icon-gold" aria-hidden="true"><svg><use href="#i-layers"/></svg></span>
+          <h3>Le PDF est assemblé</h3>
+          <p>Les pages sont réunies dans un PDF fidèle au document affiché, au format d'origine. Il ne reste plus qu'à le télécharger et à le conserver.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="history" id="captures" aria-labelledby="history-title" hidden>
+      <div class="section-head section-head-row">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span>Bibliothèque</p>
+          <h2 id="history-title">Captures <em>récentes.</em></h2>
+        </div>
+        <p class="history-note"><svg aria-hidden="true"><use href="#i-clock"/></svg>Conservées localement pendant 2 h.</p>
+      </div>
+      <div class="history-grid" id="history-grid"></div>
+    </section>
+
+    <section class="legal" aria-label="Bon usage">
+      <div class="legal-card">
+        <div class="legal-icon" aria-hidden="true"><svg><use href="#i-shield"/></svg></div>
+        <div>
+          <h2>Un outil, pas un contournement.</h2>
+          <p>Franck Book enregistre uniquement les pages que le lecteur Scribd affiche publiquement dans votre navigateur. Il ne se connecte à aucun compte, ne retire aucun filigrane et ne contourne ni les aperçus limités ni les documents payants. N'utilisez-le que pour des documents que vous avez le droit de copier.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-brand">
+      <img class="footer-logo" src="/logo.png" alt="Franck" width="90" height="27">
+      <span class="footer-name">Book</span>
+    </div>
+    <p>Version hébergée sur Vercel · Le PDF est assemblé directement dans votre navigateur.</p>
+    <p class="footer-version" id="footer-version">v1.3.0</p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="/vendor/pdf-lib.min.js" defer></script>
+  <script src="/vercel-app.js" defer></script>
+</body>
+</html>
