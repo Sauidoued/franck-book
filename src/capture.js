@@ -8,8 +8,13 @@ const { isScribdHost } = require('./url');
 const { launchBrowser, isServerless } = require('./browser');
 const { buildPdfFromImages } = require('./pdf');
 
-const USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+const IS_SERVERLESS = isServerless();
+// Le navigateur serverless est Chromium Linux (launché via @sparticuz/chromium)
+// : le User-Agent doit correspondre pour éviter d'être signalé comme un client
+// automatisé par le WAF de Scribd.
+const USER_AGENT = IS_SERVERLESS
+  ? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36'
+  : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
 
 function envNumber(name, fallback, min, max) {
   const value = Number(process.env[name]);

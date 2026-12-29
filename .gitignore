@@ -21,3 +21,6 @@ Thumbs.db
 
 # Fichiers temporaires de diagnostic
 _*
+
+.vercel
+.env*

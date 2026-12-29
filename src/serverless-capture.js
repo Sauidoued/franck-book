@@ -201,9 +201,27 @@ async function captureBatch({
     } catch (err) {
       const reason = abortReason();
       if (reason) throw reason;
+      // Diagnostic compact dans les journaux Vercel (titre, texte visible,
+      // challenge éventuel) pour distinguer un blocage Scribd d'une lenteur.
+      let diag = null;
+      try {
+        diag = await page.evaluate(() => ({
+          title: document.title,
+          outerPages: document.querySelectorAll('.outer_page').length,
+          text: (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 300),
+        }));
+      } catch {
+        diag = null;
+      }
+      console.error(
+        '[ScribCapture] Lecteur Scribd absent :',
+        `url=${page.url().slice(0, 160)}`,
+        `http=${response ? response.status() : 'aucune'}`,
+        `diag=${JSON.stringify(diag)}`
+      );
       throw new AppError(
         'VIEWER_UNAVAILABLE',
-        "Le lecteur Scribd ne s'est pas affiché. Le document est peut-être privé, supprimé ou protégé par une vérification. Franck Book ne contourne pas ces restrictions.",
+        "Le lecteur Scribd ne s'est pas affiché. Le document est peut-être privé, supprimé ou protégé par une vérification (Scribd a affiché une page de vérification ou de CAPTCHA). Franck Book ne contourne pas ces restrictions.",
         502
       );
     }

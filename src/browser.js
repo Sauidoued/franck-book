@@ -130,13 +130,22 @@ function detectBrowser() {
 
 async function launchServerlessBrowser() {
   try {
-    const chromiumModule = require('@sparticuz/chromium');
+    // @sparticuz/chromium est un module ESM : import() dynamique obligatoire
+    // (le require() d'un ESM échoue sur le runtime Vercel). Le spécificateur
+    // reste littéral pour que le traceur de fichiers de Vercel embarque le
+    // paquet (build/, package.json, bin/) et sa dépendance modern-tar.
+    const chromiumModule = await import('@sparticuz/chromium');
     const sparticuz = chromiumModule.default || chromiumModule;
     const executablePath = await sparticuz.executablePath();
+    // Le package @sparticuz/chromium injecte --headless='shell' (chrome
+    // headless-shell) ; Playwright gère le mode headless via headless: true.
+    // On retire la ligne pour laisser Playwright choisir le mode, avec un
+    // User-Agent Linux/Chrome-158 (voir src/capture.js).
+    const sparticuzArgs = (sparticuz.args || []).filter((arg) => arg !== '--headless=shell');
     const browser = await chromium.launch({
       executablePath,
       headless: true,
-      args: [...sparticuz.args, ...launchArgs()],
+      args: [...sparticuzArgs, ...launchArgs()],
     });
     return { browser, label: 'Chromium serverless' };
   } catch (err) {
