@@ -68,7 +68,10 @@ public class MainActivity extends AppCompatActivity {
     private static final String TAG = "ScribCapture";
     private static final String PREFS_NAME = "scribcapture";
     private static final String PREF_SERVER = "server_url";
-    private static final String DEFAULT_SERVER = "http://127.0.0.1:3000";
+    private static final String PREF_HOSTED_MIGRATED = "hosted_default_v2";
+    // Serveur web hébergé (Render) : l'application s'y connecte par défaut,
+    // sans PC ni câble USB. Un serveur local (Wi-Fi/USB) reste utilisable en secours.
+    private static final String DEFAULT_SERVER = "https://franck-book.onrender.com";
     private static final int REQUEST_NOTIFICATIONS = 41;
     private static final String DOWNLOAD_SUBDIR = "Franck Book";
 
@@ -99,6 +102,14 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        // Les versions 1.0/1.1 enregistraient le serveur local (127.0.0.1 ou IP
+        // Wi-Fi du PC) : on bascule une fois sur le serveur hébergé par défaut.
+        if (!prefs.getBoolean(PREF_HOSTED_MIGRATED, false)) {
+            prefs.edit()
+                .putString(PREF_SERVER, DEFAULT_SERVER)
+                .putBoolean(PREF_HOSTED_MIGRATED, true)
+                .apply();
+        }
         currentServer = prefs.getString(PREF_SERVER, DEFAULT_SERVER);
 
         View root = findViewById(R.id.root);

@@ -31,6 +31,9 @@ const PORT_ATTEMPTS = 10;
 const DEFAULT_HOST = '0.0.0.0';
 const DISCOVERY_PORT = 41234;
 const DISCOVERY_PACKET = 'FRANCKBOOK_DISCOVER';
+// APK publié dans la dernière release GitHub : servi par l'instance hébergée
+// (Render) qui ne contient pas le dossier android/.
+const APK_RELEASE_URL = 'https://github.com/Sauidoued/franck-book/releases/latest/download/franck-book.apk';
 
 /** Adresses IPv4 locales utilisables par un téléphone sur le même réseau Wi-Fi. */
 function lanIps() {
@@ -150,18 +153,20 @@ function createApp(manager) {
   });
 
   // APK Android de Franck Book, pratique pour installer l'application sur le
-  // téléphone depuis son navigateur, sans câble USB.
+  // téléphone depuis son navigateur, sans câble USB. En local, l'APK compilé
+  // est servi directement ; sur l'instance hébergée (sans dossier android/),
+  // on redirige vers l'APK joint à la dernière release GitHub.
   app.get('/app/franck-book.apk', async (req, res, next) => {
+    let hasLocalApk = false;
     try {
       await fsp.access(APK_PATH);
+      hasLocalApk = true;
     } catch {
-      return next(
-        new AppError(
-          'APK_NOT_AVAILABLE',
-          "L'APK Android n'est pas disponible sur cet ordinateur. Compilez-le avec gradlew assembleRelease.",
-          404
-        )
-      );
+      hasLocalApk = false;
+    }
+    if (!hasLocalApk) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.redirect(302, APK_RELEASE_URL);
     }
     res.setHeader('Content-Type', 'application/vnd.android.package-archive');
     res.setHeader('Content-Disposition', 'attachment; filename="franck-book.apk"');

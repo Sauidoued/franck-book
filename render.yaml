@@ -16,3 +16,15 @@ services:
         value: "1"
       - key: SCRIBCAPTURE_MAX_PAGES
         value: "500"
+      # Offre gratuite Render : 512 Mo de RAM et 0,1 CPU. On réduit l'empreinte
+      # de Chromium et la résolution de capture pour rester sous la limite.
+      - key: SCRIBCAPTURE_LOW_MEMORY
+        value: "1"
+      - key: SCRIBCAPTURE_VIEWPORT_WIDTH
+        value: "1152"
+      - key: SCRIBCAPTURE_VIEWPORT_HEIGHT
+        value: "800"
+      - key: SCRIBCAPTURE_SCALE
+        value: "1.25"
+      - key: SCRIBCAPTURE_JPEG_QUALITY
+        value: "85"

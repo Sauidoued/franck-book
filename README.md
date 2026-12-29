@@ -92,6 +92,10 @@ Toutes les options sont des variables d'environnement, à définir avant `npm st
 | `SCRIBCAPTURE_BROWSER_PATH` | détection automatique | Chemin explicite vers Chrome, Edge ou Chromium (utile en Docker/Linux). |
 | `SCRIBCAPTURE_NO_OPEN` | non défini | Mettez `1` pour ne pas ouvrir le navigateur au démarrage. |
 | `SCRIBCAPTURE_DEBUG` | non défini | Mettez `1` pour journaliser les requêtes et les étapes de capture (diagnostic). |
+| `SCRIBCAPTURE_LOW_MEMORY` | activé sur Render | `1` réduit l'empreinte de Chromium et la résolution de capture (viewport 1152 × 800, échelle 1,25, JPEG 85) pour tenir dans 512 Mo de RAM. Automatique quand `RENDER=true` ; `0` force le mode normal. |
+| `SCRIBCAPTURE_VIEWPORT_WIDTH` / `SCRIBCAPTURE_VIEWPORT_HEIGHT` | `1440` / `1000` (`1152` / `800` en mode mémoire limitée) | Dimensions logiques de la fenêtre de capture. |
+| `SCRIBCAPTURE_SCALE` | `2` (`1.25` en mode mémoire limitée) | Facteur d'échelle (deviceScaleFactor) des captures. |
+| `SCRIBCAPTURE_JPEG_QUALITY` | `90` (`85` en mode mémoire limitée) | Qualité JPEG des captures (40 à 100). |
 
 ## Déploiement web (Render / Docker)
 
@@ -103,7 +107,7 @@ GitHub héberge le **code** du projet, pas un serveur Node.js en fonctionnement 
 2. Autorisez Render à lire le dépôt `Sauidoued/franck-book`, puis cliquez sur **Apply** : Render construit l'image Docker et démarre le service `franck-book`.
 3. Une fois le déploiement vert, l'application est disponible en HTTPS à l'adresse indiquée par Render (par exemple `https://franck-book.onrender.com`). Vérifiez avec `https://franck-book.onrender.com/api/info`.
 
-> L'offre gratuite de Render met le service en veille après 15 minutes sans requête : la première ouverture (ou la première capture) prend alors environ une minute. La mémoire est limitée à 512 Mo ; pour un usage intensif, passez sur une offre supérieure.
+> Le service est déjà en ligne à l'adresse **<https://franck-book.onrender.com>** : chaque poussée sur la branche `main` redéploie automatiquement le service. L'offre gratuite de Render met le service en veille après 15 minutes sans requête : la première ouverture (ou la première capture) prend alors environ une minute. La mémoire est limitée à 512 Mo ; Franck Book y active donc automatiquement le mode mémoire limitée (`RENDER=true` → `SCRIBCAPTURE_LOW_MEMORY`), et `render.yaml` fixe les mêmes réglages. Pour un usage intensif ou une qualité maximale, passez sur une offre supérieure (`SCRIBCAPTURE_LOW_MEMORY=0`).
 
 **Avec Docker (VPS, NAS, Cloud Run…)**
 
@@ -130,7 +134,7 @@ Le serveur expose une petite API JSON utilisée par l'interface web et l'applica
 | Méthode | Route | Description |
 | --- | --- | --- |
 | `GET` | `/api/info` | Nom, version, navigateur détecté, limite de pages et adresses réseau locales (`lan`). |
-| `GET` | `/app/franck-book.apk` | Télécharge l'APK Android 1.1 (si l'APK release a été compilé dans `android/app/build/outputs/apk/release/`), pratique pour installer l'app depuis le navigateur du téléphone. |
+| `GET` | `/app/franck-book.apk` | Télécharge l'APK Android 1.2. En local, sert l'APK release compilé dans `android/app/build/outputs/apk/release/` ; sur l'instance hébergée (sans dossier `android/`), redirige vers l'APK joint à la dernière release GitHub (`releases/latest/download/franck-book.apk`). |
 | `GET` | `/api/jobs` | Liste des captures (plus récentes en premier). |
 | `POST` | `/api/jobs` | Crée une capture. Corps : `{ "url": "https://fr.scribd.com/document/…" }`. Réponse `201`. |
 | `GET` | `/api/jobs/:id` | État détaillé d'une capture (progression, page en cours, résultat, erreur). |
@@ -174,7 +178,7 @@ Sans ce fichier, l'APK release est produite non signée. Le keystore et ses mots
 
 **Installer**
 
-Sans câble USB : ouvrez `http://<IP-du-PC>:3000/app/franck-book.apk` dans le navigateur du téléphone (l'adresse est affichée dans la console du serveur), puis confirmez l'installation. Sur certains constructeurs (Xiaomi/HyperOS, par exemple), une autorisation d'installer des applications inconnues peut être demandée.
+Sans câble USB : ouvrez `https://franck-book.onrender.com/app/franck-book.apk` dans le navigateur du téléphone (ou, pour un serveur local, `http://<IP-du-PC>:3000/app/franck-book.apk`, adresse affichée dans la console du serveur), puis confirmez l'installation. Sur certains constructeurs (Xiaomi/HyperOS, par exemple), une autorisation d'installer des applications inconnues peut être demandée.
 
 Avec un câble USB :
 
@@ -185,7 +189,7 @@ adb reverse tcp:3000 tcp:3000   # facultatif : utile seulement pour joindre le P
 
 **Connexion au serveur (sans câble, ni `adb reverse`)**
 
-1. **Serveur hébergé** : l'application se connecte par défaut au serveur web déployé (Render/Docker). Si l'adresse du service change, saisissez-la dans l'écran d'erreur, champ « Adresse du serveur » (par exemple `https://franck-book.onrender.com`).
+1. **Serveur hébergé** : l'application se connecte par défaut à **<https://franck-book.onrender.com>**, sans PC ni câble USB (les anciennes versions enregistraient une adresse locale : la version 1.2 bascule une fois pour toutes sur le serveur hébergé). Si l'adresse du service change, saisissez-la dans l'écran d'erreur, champ « Adresse du serveur ». L'APK 1.2 se télécharge depuis <https://franck-book.onrender.com/app/franck-book.apk> ou depuis la page des releases GitHub.
 2. **Serveur local en Wi-Fi** : lancez Franck Book sur le PC (le serveur écoute déjà sur `0.0.0.0`), connectez le téléphone au même Wi-Fi, puis ouvrez l'application. Si le serveur par défaut est injoignable, l'application diffuse une recherche UDP (`FRANCKBOOK_DISCOVER`, port 41234) sur le réseau ; le serveur répond avec son port réel et l'application s'y connecte automatiquement. Le bouton **Rechercher sur le Wi-Fi** relance la recherche, et le champ « Adresse du serveur » permet de saisir `http://192.168.1.20:3000`. Autorisez Node.js dans le pare-feu Windows si nécessaire.
 3. **PC en USB** : après `adb reverse tcp:3000 tcp:3000`, saisissez `http://127.0.0.1:3000` comme adresse du serveur.
 

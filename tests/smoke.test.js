@@ -205,7 +205,7 @@ test('API HTTP : information, page d’accueil, CSP et erreurs', async (t) => {
     assert.equal(res.status, 200);
     const info = await res.json();
     assert.equal(info.name, 'Franck Book');
-    assert.equal(info.version, '1.1.0');
+    assert.equal(info.version, '1.2.0');
     assert.equal(info.maxPages, 77);
     assert.ok('browser' in info);
     assert.ok(Array.isArray(info.lan));

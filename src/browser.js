@@ -18,6 +18,37 @@ const LAUNCH_ARGS = [
 ];
 
 /**
+ * Mode « mémoire limitée » : activé par SCRIBCAPTURE_LOW_MEMORY=1, ou
+ * automatiquement sur Render (RENDER=true, offre gratuite limitée à 512 Mo).
+ */
+function isLowMemory() {
+  const flag = process.env.SCRIBCAPTURE_LOW_MEMORY;
+  if (flag === '1') return true;
+  if (flag === '0') return false;
+  return process.env.RENDER === 'true';
+}
+
+/**
+ * Options de lancement. En mode mémoire limitée, on réduit l'empreinte de
+ * Chromium pour rester sous 512 Mo de RAM.
+ */
+function launchArgs() {
+  const args = [...LAUNCH_ARGS];
+  if (isLowMemory()) {
+    args.push(
+      '--disable-gpu',
+      '--disable-extensions',
+      '--disable-component-update',
+      '--disable-sync',
+      '--disable-background-networking',
+      '--renderer-process-limit=1',
+      '--js-flags=--max-old-space-size=192'
+    );
+  }
+  return args;
+}
+
+/**
  * Navigateurs installés sur la machine, du plus probable au moins probable.
  * Playwright-core n'embarque pas de navigateur : on utilise Chrome ou Edge déjà présent.
  */
@@ -93,7 +124,7 @@ async function launchBrowser() {
     try {
       const browser = await chromium.launch({
         headless: true,
-        args: LAUNCH_ARGS,
+        args: launchArgs(),
         ...attempt.launch,
       });
       return { browser, label: attempt.label };
