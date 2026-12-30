@@ -75,9 +75,9 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREFS_NAME = "scribcapture";
     private static final String PREF_SERVER = "server_url";
     private static final String PREF_HOSTED_MIGRATED = "hosted_default_v2";
-    // Serveur web hébergé (Render) : l'application s'y connecte par défaut,
-    // sans PC ni câble USB. Un serveur local (Wi-Fi/USB) reste utilisable en secours.
-    private static final String DEFAULT_SERVER = "https://franck-book.onrender.com";
+    // Serveur web hébergé (Vercel, mode serverless) : l'application s'y connecte par défaut,
+    // sans PC ni câble USB. Le service Render ou un serveur local (Wi-Fi/USB) restent utilisables en secours.
+    private static final String DEFAULT_SERVER = "https://franck-book.vercel.app";
     private static final int REQUEST_NOTIFICATIONS = 41;
     private static final String DOWNLOAD_SUBDIR = "Franck Book";
 

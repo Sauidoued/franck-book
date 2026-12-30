@@ -11,6 +11,8 @@ Franck Book photographie les pages affichées par le lecteur Scribd, puis les as
 
 > **Un outil, pas un contournement.** Franck Book ne demande aucun compte Scribd, n'enlève aucun filigrane et ne déverrouille ni les aperçus ni les documents payants. Il capture uniquement les pages que le lecteur affiche réellement dans votre navigateur.
 
+> **Déploiements disponibles** : le service Render <https://franck-book.onrender.com> (captures possibles) et le déploiement Vercel <https://franck-book.vercel.app> (mode serverless, PDF assemblé dans le navigateur). Attention : depuis l'IP des fonctions Vercel, Scribd peut afficher un page de vérification (CAPTCHA « Client Challenge ») avant l'ouverture du lecteur ; les captures de documents réels échouent alors avec `VIEWER_UNAVAILABLE` — utilisez l'URL Render pour capturer réellement un document Scribd.
+
 ---
 
 ## Sommaire
@@ -132,7 +134,7 @@ gcloud run deploy franck-book --image gcr.io/MON_PROJET/franck-book --memory 1Gi
 
 **Sécurité** : une instance publique est accessible à toute personne qui possède l'adresse (captures, historique et PDF compris). Réservez-la à votre usage personnel ou ajoutez un mot de passe devant le service (Cloud Run IAM, proxy, etc.). Les captures restent sur le disque éphémère du conteneur et sont supprimées au bout de 2 heures. Scribd peut aussi réserver un accueil différent (captcha, page de déverrouillage) aux adresses d'hébergeurs.
 
-**Application Android** : par défaut, l'application se connecte au serveur web hébergé. Si celui-ci est injoignable, elle cherche automatiquement un serveur Franck Book sur le Wi-Fi local avant d'afficher l'écran d'erreur, où l'adresse du serveur reste modifiable.
+**Application Android** : par défaut, l'application se connecte au déploiement Vercel <https://franck-book.vercel.app> (mode serverless), sans PC ni câble USB (les anciennes versions enregistraient une adresse locale : la version 1.2 bascule une fois pour toutes sur un serveur hébergé ; la version 1.3.1 bascule sur le déploiement Vercel). Si le déploiement Vercel est injoignable, elle cherche automatiquement un serveur Franck Book sur le Wi-Fi local avant d'afficher l'écran d'erreur, où l'adresse du serveur reste modifiable.
 
 ## Déploiement Vercel (serverless)
 
@@ -161,7 +163,7 @@ Répondez aux questions du CLI (créer un nouveau projet, accepter le nom propos
 - **Limites Vercel Hobby** : 300 s maximum par fonction, 2 Go de RAM / 1 vCPU, réponse streamée. Franck Book arrête un lot au plus tard à 250 s (plus aucune nouvelle page après 205 s) et plafonne chaque lot à 45 pages ou 3 Mo de base64. Les quotas Hobby (heures de CPU actif, invocations, mémoire provisionnée) s'appliquent à l'usage.
 - **Fonctionnement honnête** : mêmes règles que Render — aucune page masquée n'est capturée, un verrouillage Scribd donne un PDF partiel signalé ou une erreur `DOCUMENT_RESTRICTED`. Attention : depuis l'IP des fonctions Vercel, Scribd peut afficher une page de vérification (CAPTCHA « Client Challenge ») avant l'ouverture du lecteur ; la capture échoue alors avec l'erreur `VIEWER_UNAVAILABLE` (le titre et le texte de la page sont journalisés). Franck Book ne résout pas ce CAPTCHA et ne contourne pas cette restriction ; l'hébergement persistant (Render) a un meilleur trafic et permet généralement les captures.
 - **Sans état** : pas d'historique côté serveur ; fermer ou recharger l'onglet perd la capture en cours.
-- **Application Android 1.3** : le pont natif `savePdfBase64` enregistre dans `Téléchargements/Franck Book/` le PDF assemblé par le navigateur (Vercel), via `MediaStore`, puis propose de l'ouvrir. L'adresse du serveur reste modifiable dans l'écran d'erreur de l'application.
+- **Application Android 1.3.1** : le pont natif `savePdfBase64` enregistre dans `Téléchargements/Franck Book/` le PDF assemblé par le navigateur (Vercel), via `MediaStore`, puis propose de l'ouvrir. L'adresse du serveur reste modifiable dans l'écran d'erreur de l'application.
 
 ## API HTTP locale
 
@@ -170,7 +172,7 @@ Le serveur expose une petite API JSON utilisée par l'interface web et l'applica
 | Méthode | Route | Description |
 | --- | --- | --- |
 | `GET` | `/api/info` | Nom, version, navigateur détecté, limite de pages et adresses réseau locales (`lan`). |
-| `GET` | `/app/franck-book.apk` | Télécharge l'APK Android 1.3. En local, sert l'APK release compilé dans `android/app/build/outputs/apk/release/` ; sur l'instance hébergée (sans dossier `android/`), redirige vers l'APK joint à la dernière release GitHub (`releases/latest/download/franck-book.apk`). |
+| `GET` | `/app/franck-book.apk` | Télécharge l'APK Android 1.3.1. En local, sert l'APK release compilé dans `android/app/build/outputs/apk/release/` ; sur l'instance hébergée (sans dossier `android/`), redirige vers l'APK joint à la dernière release GitHub (`releases/latest/download/franck-book.apk`). |
 | `GET` | `/api/jobs` | Liste des captures (plus récentes en premier). |
 | `POST` | `/api/jobs` | Crée une capture. Corps : `{ "url": "https://fr.scribd.com/document/…" }`. Réponse `201`. |
 | `GET` | `/api/jobs/:id` | État détaillé d'une capture (progression, page en cours, résultat, erreur). |
@@ -216,7 +218,7 @@ Sans ce fichier, l'APK release est produite non signée. Le keystore et ses mots
 
 **Installer**
 
-Sans câble USB : ouvrez `https://franck-book.onrender.com/app/franck-book.apk` dans le navigateur du téléphone (ou, pour un serveur local, `http://<IP-du-PC>:3000/app/franck-book.apk`, adresse affichée dans la console du serveur), puis confirmez l'installation. Sur certains constructeurs (Xiaomi/HyperOS, par exemple), une autorisation d'installer des applications inconnues peut être demandée.
+Sans câble USB : ouvrez <https://github.com/Sauidoued/franck-book/releases/latest/download/franck-book.apk> (ou l'URL du déploiement Vercel : <https://franck-book.vercel.app/app/franck-book.apk>) dans le navigateur du téléphone (ou, pour un serveur local, `http://<IP-du-PC>:3000/app/franck-book.apk`, adresse affichée dans la console du serveur), puis confirmez l'installation. Sur certains constructeurs (Xiaomi/HyperOS, par exemple), une autorisation d'installer des applications inconnues peut être demandée.
 
 Avec un câble USB :
 
@@ -227,7 +229,7 @@ adb reverse tcp:3000 tcp:3000   # facultatif : utile seulement pour joindre le P
 
 **Connexion au serveur (sans câble, ni `adb reverse`)**
 
-1. **Serveur hébergé** : l'application se connecte par défaut à **<https://franck-book.onrender.com>**, sans PC ni câble USB (les anciennes versions enregistraient une adresse locale : la version 1.2 bascule une fois pour toutes sur le serveur hébergé). Si l'adresse du service change, saisissez-la dans l'écran d'erreur, champ « Adresse du serveur » (par exemple `https://<projet>.vercel.app` pour utiliser le déploiement Vercel). L'APK 1.3 se télécharge depuis <https://franck-book.onrender.com/app/franck-book.apk> ou depuis la page des releases GitHub.
+1. **Serveur Vercel (serverless)** : l'application se connecte par défaut à **<https://franck-book.vercel.app>**, sans PC ni câble USB (les anciennes versions enregistraient une adresse locale : la version 1.2 bascule une fois pour toutes sur un serveur hébergé). Si l'adresse du service change, saisissez-la dans l'écran d'erreur, champ « Adresse du serveur » (par exemple `https://<projet>.onrender.com` pour utiliser le déploiement Render, qui a un meilleur trafic et permet généralement les captures ; attention : depuis l'IP Vercel, Scribd affiche un CAPTCHA « Client Challenge » et la capture échoue avec `VIEWER_UNAVAILABLE`). L'APK 1.3.1 se télécharge depuis <https://github.com/Sauidoued/franck-book/releases/latest/download/franck-book.apk> ou depuis la page des releases GitHub.
 2. **Serveur local en Wi-Fi** : lancez Franck Book sur le PC (le serveur écoute déjà sur `0.0.0.0`), connectez le téléphone au même Wi-Fi, puis ouvrez l'application. Si le serveur par défaut est injoignable, l'application diffuse une recherche UDP (`FRANCKBOOK_DISCOVER`, port 41234) sur le réseau ; le serveur répond avec son port réel et l'application s'y connecte automatiquement. Le bouton **Rechercher sur le Wi-Fi** relance la recherche, et le champ « Adresse du serveur » permet de saisir `http://192.168.1.20:3000`. Autorisez Node.js dans le pare-feu Windows si nécessaire.
 3. **PC en USB** : après `adb reverse tcp:3000 tcp:3000`, saisissez `http://127.0.0.1:3000` comme adresse du serveur.
 
@@ -236,7 +238,7 @@ adb reverse tcp:3000 tcp:3000   # facultatif : utile seulement pour joindre le P
 - Écran de chargement à l'effigie de Franck Book, puis interface web plein écran.
 - Bouton **Coller** : le presse-papiers est lu côté Android puis transmis à l'interface (pont `ScribCaptureNative`).
 - Téléchargement des PDF du serveur local/Render via `DownloadManager` vers `Téléchargements/Franck Book/<titre>-<id>.pdf`, avec notification et proposition d'ouverture dans la visionneuse PDF.
-- Sur Vercel (PDF assemblé dans la page), l'interface transmet le fichier en base64 au pont natif `savePdfBase64` (APK 1.3) : il est enregistré dans `Téléchargements/Franck Book/` via `MediaStore`, puis une boîte de dialogue propose de l'ouvrir.
+- Sur Vercel (PDF assemblé dans la page), l'interface transmet le fichier en base64 au pont natif `savePdfBase64` (APK 1.3.1) : il est enregistré dans `Téléchargements/Franck Book/` via `MediaStore`, puis une boîte de dialogue propose de l'ouvrir.
 - Écran d'erreur natif si le serveur est injoignable, avec détail de l'erreur, champ « Adresse du serveur », bouton **Réessayer** et bouton **Rechercher sur le Wi-Fi**.
 - La rotation de l'écran ne recharge pas la page ; le bouton Retour navigue dans l'historique de la WebView.
 
