@@ -1486,6 +1486,16 @@ main,
   transform: translateY(-1px);
 }
 
+.render-fallback {
+  text-decoration: none;
+  background: var(--coral);
+  color: #ffffff;
+}
+
+.render-fallback:hover {
+  background: var(--coral-deep);
+}
+
 /* --------------------------------------------------------------------------
    Fonctionnement
    -------------------------------------------------------------------------- */

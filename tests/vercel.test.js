@@ -158,6 +158,26 @@ test('Vercel : le build statique prépare l’interface dédiée et pdf-lib', ()
   assert.doesNotMatch(localHtml, /\/vercel-app\.js/);
 });
 
+test('Vercel : le blocage Scribd propose le repli vers le serveur Render', () => {
+  const vercelHtml = fs.readFileSync(path.join(ROOT, 'public', 'vercel.html'), 'utf8');
+  assert.match(vercelHtml, /id="render-fallback"/);
+  assert.match(vercelHtml, /franck-book\.onrender\.com/);
+  const vercelJs = fs.readFileSync(path.join(ROOT, 'public', 'vercel-app.js'), 'utf8');
+  assert.match(vercelJs, /VIEWER_UNAVAILABLE/);
+  assert.match(vercelJs, /RENDER_FALLBACK_BASE = 'https:\/\/franck-book\.onrender\.com\/'/);
+  assert.match(vercelJs, /\?url=\$\{encodeURIComponent/);
+  const distJs = fs.readFileSync(path.join(ROOT, 'dist-vercel', 'vercel-app.js'), 'utf8');
+  assert.match(distJs, /renderFallback/);
+  // L'interface Render/local récupère le lien transmis (?url=...) et lance la capture.
+  const localJs = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+  assert.match(localJs, /URLSearchParams\(window\.location\.search\)/);
+  assert.match(localJs, /readSharedUrl\(\)/);
+  // Le repli reste propre à la page Vercel : l'interface Render/local n'affiche pas ce bouton.
+  const localHtml = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+  assert.doesNotMatch(localHtml, /render-fallback/);
+  assert.doesNotMatch(localHtml, /franck-book\.onrender\.com/);
+});
+
 test('Vercel : la configuration autorise les aperçus blob et le streaming', () => {
   const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
   const allHeaders = config.headers.flatMap((entry) => entry.headers);

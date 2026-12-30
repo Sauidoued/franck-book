@@ -68,6 +68,7 @@
 
     errorTitle: $('error-title'),
     errorMessage: $('error-message'),
+    renderFallback: $('render-fallback'),
     retryBtn: $('retry-btn'),
     retryBtnText: $('retry-btn-text'),
 
@@ -459,20 +460,35 @@
     }
   }
 
+  // Repli honnête quand Scribd bloque les serveurs Vercel : le même lien est
+  // confié au serveur Render de Franck Book, qui capture réellement le document.
+  const RENDER_FALLBACK_BASE = 'https://franck-book.onrender.com/';
+
   function renderError(capture) {
     stopTicker();
     setStage('error', 'error');
     setStatePill('Interrompu');
 
     const code = capture.error && capture.error.code;
-    els.errorTitle.textContent =
-      code === 'BROWSER_NOT_FOUND'
+    const blocked = code === 'VIEWER_UNAVAILABLE';
+    els.errorTitle.textContent = blocked
+      ? "Scribd n'a pas affiché le lecteur"
+      : code === 'BROWSER_NOT_FOUND'
         ? 'Navigateur indisponible'
         : code === 'DOCUMENT_RESTRICTED'
           ? 'Document restreint par Scribd'
           : "La capture s'est arrêtée";
-    els.errorMessage.textContent =
-      (capture.error && capture.error.message) || "Une erreur inattendue a interrompu la capture.";
+    els.errorMessage.textContent = blocked
+      ? "Depuis les serveurs de Vercel, Scribd affiche souvent une page de vérification (CAPTCHA « Client Challenge ») et n'ouvre pas le lecteur. Franck Book ne contourne pas cette vérification. Continuez sur le serveur Render de Franck Book : le même lien y sera capturé automatiquement (le service peut mettre jusqu'à une minute à se réveiller)."
+      : (capture.error && capture.error.message) || "Une erreur inattendue a interrompu la capture.";
+    if (els.renderFallback) {
+      const target = capture.url || state.lastUrl || '';
+      els.renderFallback.hidden = !blocked;
+      if (blocked) {
+        els.renderFallback.href =
+          RENDER_FALLBACK_BASE + (target ? `?url=${encodeURIComponent(target)}` : '');
+      }
+    }
     els.retryBtnText.textContent = capture.url || state.lastUrl ? 'Réessayer' : 'Coller un lien';
     els.stageFootCount.textContent = '0 page';
   }

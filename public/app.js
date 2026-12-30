@@ -156,6 +156,18 @@
     return String(text || '').trim();
   }
 
+  // Lien transmis par la page Vercel (?url=...) quand Scribd bloque ses
+  // serveurs : l'interface Render le récupère pour lancer la capture.
+  function readSharedUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const raw = extractFirstUrl(params.get('url') || '');
+      return raw && looksLikeScribdUrl(raw) ? raw : '';
+    } catch {
+      return '';
+    }
+  }
+
   function setServerStatus(online) {
     els.serverPill.classList.toggle('is-offline', !online);
     els.serverPillText.textContent = online ? 'Prêt' : 'Serveur indisponible';
@@ -971,7 +983,20 @@
         state.lastUrl = active.url || '';
         beginTracking(active);
       } else {
-        updateClearButton();
+        const sharedUrl = readSharedUrl();
+        if (sharedUrl) {
+          els.input.value = sharedUrl;
+          clearFieldError();
+          updateClearButton();
+          try {
+            window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+          } catch {
+            // L'URL de la barre d'adresse n'est pas essentielle.
+          }
+          await startCapture();
+        } else {
+          updateClearButton();
+        }
       }
     } catch {
       setServerStatus(false);
